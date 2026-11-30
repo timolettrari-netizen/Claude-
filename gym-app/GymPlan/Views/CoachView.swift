@@ -58,6 +58,17 @@ extension Store {
                 lines.append("- \(log.date.formatted(.dateTime.weekday(.abbreviated).day().month())) \(log.dayName), \(Fmt.duration(log.duration)): " + ex.joined(separator: "; ") + pr)
             }
         }
+        if !cardioLogs.isEmpty {
+            lines.append("Läufe und freie Trainings in GymPlan (Maximalpuls \(maxHeartRate)):")
+            for c in cardioLogs.prefix(10) {
+                var parts = [CardioFmt.clock(c.seconds)]
+                if c.km > 0.05 { parts.append("\(CardioFmt.km(c.km)) km") }
+                if let p = c.pace { parts.append("\(CardioFmt.pace(p)) min/km") }
+                if let hr = c.avgHR { parts.append("Ø Puls \(hr)") }
+                parts.append("\(c.kcal) kcal")
+                lines.append("- \(c.date.formatted(.dateTime.weekday(.abbreviated).day().month())) \(c.title)\(c.indoor ? " (drinnen)" : ""): " + parts.joined(separator: ", "))
+            }
+        }
         if healthEnabled {
             if stepsToday > 0 { lines.append("Schritte heute: \(stepsToday).") }
             if let today = activeEnergy[Self.dayKey(.now)] { lines.append("Aktive Kalorien heute laut Uhr: \(today).") }

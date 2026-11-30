@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var message: String?
     @State private var showKey = false
     @State private var showCoach = false
+    @State private var showPair = false
 
     var body: some View {
         @Bindable var store = store
@@ -53,6 +54,29 @@ struct SettingsView: View {
                 Text("Training")
             } footer: {
                 Text("Die Pausen-Mitteilung meldet sich auch bei gesperrtem iPhone. Aufwärmsätze gibt es für die ersten beiden schweren Grundübungen eines Trainings. Sie zählen nicht in die Statistik.")
+            }
+            .listRowBackground(Rectangle().fill(.thinMaterial))
+
+            Section {
+                Stepper(value: Binding(get: { store.maxHeartRate },
+                                       set: { store.heartRateMax = $0; store.save() }),
+                        in: 140...220) {
+                    LabeledContent("Maximalpuls", value: "\(store.maxHeartRate)")
+                }
+                if store.heartRateMax != nil {
+                    Button("Maximalpuls automatisch schätzen", systemImage: "arrow.counterclockwise") {
+                        store.heartRateMax = nil
+                        store.save()
+                    }
+                }
+                Button("Uhr oder Brustgurt koppeln", systemImage: "heart.fill") { showPair = true }
+                Toggle(isOn: $store.voiceCoach) {
+                    Label("Sprach-Coach beim Laufen", systemImage: "speaker.wave.2.fill")
+                }
+            } header: {
+                Text("Laufen & Puls")
+            } footer: {
+                Text("Die Pulszonen richten sich nach dem Maximalpuls. Ohne eigenen Wert schätzt die App ihn aus dem Alter (208 − 0,7 × Alter). Kennst du deinen echten Wert – etwa aus Garmin Connect –, trag ihn hier ein.")
             }
             .listRowBackground(Rectangle().fill(.thinMaterial))
 
@@ -135,6 +159,8 @@ struct SettingsView: View {
         .onChange(of: store.saveWorkoutsToHealth) { store.save() }
         .sheet(isPresented: $showKey) { CoachKeySheet() }
         .sheet(isPresented: $showCoach) { CoachView() }
+        .sheet(isPresented: $showPair) { HRPairView() }
+        .onChange(of: store.voiceCoach) { store.save() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):

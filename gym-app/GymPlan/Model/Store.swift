@@ -19,12 +19,16 @@ final class Store {
     var externalWorkouts: [ExternalWorkout] = []     // neueste zuerst
     var activeEnergy: [String: Int] = [:]            // "yyyy-MM-dd" → aktive kcal laut Uhr
     var warmupsEnabled = true
+    var cardioLogs: [CardioLog] = []             // neueste zuerst
+    var heartRateMax: Int? = nil                  // eigener Maximalpuls
+    var voiceCoach = true
     var coachChat: [ChatMessage] = []
     var reviews: [WeeklyReview] = []
 
     // Nur für die Oberfläche, wird nicht gespeichert
     var showWorkout = false
     var showGenerator = false
+    var cardioLaunch: CardioSetup? = nil
     var stepsToday = 0
     var coachKeySet = false
 
@@ -50,6 +54,9 @@ final class Store {
         var externalWorkouts: [ExternalWorkout]?
         var activeEnergy: [String: Int]?
         var warmupsEnabled: Bool?
+        var cardioLogs: [CardioLog]?
+        var heartRateMax: Int?
+        var voiceCoach: Bool?
         var coachChat: [ChatMessage]?
         var reviews: [WeeklyReview]?
     }
@@ -63,6 +70,7 @@ final class Store {
                  profile: profile, mealPicks: mealPicks, eaten: eaten, foodLog: foodLog,
                  healthEnabled: healthEnabled, saveWorkoutsToHealth: saveWorkoutsToHealth,
                  externalWorkouts: externalWorkouts, activeEnergy: activeEnergy, warmupsEnabled: warmupsEnabled,
+                 cardioLogs: cardioLogs, heartRateMax: heartRateMax, voiceCoach: voiceCoach,
                  coachChat: coachChat, reviews: reviews)
     }
 
@@ -106,6 +114,9 @@ final class Store {
         externalWorkouts = snap.externalWorkouts ?? []
         activeEnergy = snap.activeEnergy ?? [:]
         warmupsEnabled = snap.warmupsEnabled ?? true
+        cardioLogs = (snap.cardioLogs ?? []).sorted { $0.date > $1.date }
+        heartRateMax = snap.heartRateMax
+        voiceCoach = snap.voiceCoach ?? true
         coachChat = snap.coachChat ?? []
         reviews = snap.reviews ?? []
     }
@@ -147,6 +158,7 @@ final class Store {
         reviews = []
         externalWorkouts = []
         activeEnergy = [:]
+        cardioLogs = []
         WorkoutActivity.shared.end()
         RestNotifier.shared.cancel()
         save()

@@ -372,6 +372,7 @@ extension Store {
         if let plan, plan.days.contains(where: { $0.weekday == Self.weekdayIndex(date) }) { return .training }
         // Gespeichertes Training oder eine echte Einheit von der Uhr (Lauf, Rad …) zählt auch
         if trained(on: date) { return .training }
+        if cardio(on: date).contains(where: { $0.kcal >= 150 }) { return .training }
         return watchWorkouts(on: date).contains { ($0.kcal ?? 0) >= 150 } ? .training : .rest
     }
 
@@ -399,6 +400,8 @@ extension Store {
     func trainingBonus(on date: Date) -> Int {
         let ext = watchWorkouts(on: date)
         var burn = Double(ext.compactMap(\.kcal).reduce(0, +))
+        // In GymPlan aufgezeichnete Läufe & Co., die die Uhr nicht parallel aufgezeichnet hat
+        burn += Double(cardioWithoutWatch(on: date).reduce(0) { $0 + $1.kcal })
         let gymDay = (plan?.days.contains { $0.weekday == Self.weekdayIndex(date) } ?? false) || trained(on: date)
         if gymDay && !ext.contains(where: \.isStrength) {
             let minutes = Double(plan?.settings.minutes ?? 60)

@@ -38,6 +38,14 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - Display bleibt an. Training lässt sich minimieren und später fortsetzen, auch nach einem Neustart der App.
 - Zusammenfassung mit Dauer, Sätzen, Volumen und **neuen Bestleistungen**.
 
+**Laufen & freies Training** (Karte auf „Heute“)
+- **Herzzonentraining** (Zone 1–5 wählen, Coach sagt „schneller“ / „langsamer“), **freier Lauf**, **Long Run** (Streckenziel, Zone 2–3), **Intervalllauf** (7 Vorlagen oder eigenes Intervall) und **Spaziergang**.
+- Jeweils **draußen** mit GPS, Karte und Kilometer-Zeiten oder auf dem **Laufband**: Geschwindigkeit mit + / − einstellen, daraus berechnet die App Strecke und Tempo.
+- **Freies Training:** Kraft frei, Radfahren (draußen oder Ergometer), Wandern, Schwimmen, Fußball, HIIT, Crosstrainer, Rudergerät, Yoga, Sonstiges.
+- **Puls live** von der Garmin Forerunner („Herzfrequenz übertragen“) oder einem Brustgurt per Bluetooth, mit Pulszonen, Zeit pro Zone und Ø-/Max-Puls. Maximalpuls in den Einstellungen.
+- **Sprach-Coach:** Abschnitte, Kilometer, Puls und Ziele – auch bei gesperrtem iPhone, mit Live-Aktivität auf Sperrbildschirm und Dynamic Island.
+- Kalorien nach Puls (Keytel), sonst nach Strecke. Einheiten zählen fürs Kalorienziel und landen in Apple Health.
+
 **Fortschritt**
 - Wochenvolumen (Diagramm), Trainings gesamt, Wochen in Folge, Bestleistungen.
 - Je Übung ein Diagramm: geschätztes 1RM (Epley), Höchstgewicht, Volumen, Wiederholungen. Dazu alle Einheiten.

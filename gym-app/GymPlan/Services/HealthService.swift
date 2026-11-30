@@ -126,6 +126,82 @@ final class HealthService {
         try? await hs.save(sample)
     }
 
+    /// Speichert einen Lauf oder ein freies Training mit Strecke und Kalorien.
+    func saveCardio(_ log: CardioLog) async {
+        guard isAvailable, log.seconds > 30 else { return }
+        let cfg = HKWorkoutConfiguration()
+        let distanceType: HKQuantityTypeIdentifier?
+        switch log.kind {
+        case .hrZone, .freeRun, .longRun, .intervals:
+            cfg.activityType = .running
+            distanceType = .distanceWalkingRunning
+        case .walk:
+            cfg.activityType = .walking
+            distanceType = .distanceWalkingRunning
+        case .hike:
+            cfg.activityType = .hiking
+            distanceType = .distanceWalkingRunning
+        case .bike:
+            cfg.activityType = .cycling
+            distanceType = .distanceCycling
+        case .swim:
+            cfg.activityType = .swimming
+            distanceType = nil
+        case .football:
+            cfg.activityType = .soccer
+            distanceType = nil
+        case .hiit:
+            cfg.activityType = .highIntensityIntervalTraining
+            distanceType = nil
+        case .crossTrainer:
+            cfg.activityType = .elliptical
+            distanceType = nil
+        case .rowing:
+            cfg.activityType = .rowing
+            distanceType = nil
+        case .yoga:
+            cfg.activityType = .yoga
+            distanceType = nil
+        case .other:
+            cfg.activityType = .mixedCardio
+            distanceType = nil
+        }
+        cfg.locationType = log.indoor ? .indoor : .outdoor
+        let start = log.date
+        let end = log.end
+        var samples: [HKSample] = [
+            HKCumulativeQuantitySample(type: HKQuantityType(.activeEnergyBurned),
+                                       quantity: HKQuantity(unit: .kilocalorie(), doubleValue: Double(max(1, log.kcal))),
+                                       start: start, end: end)
+        ]
+        if let distanceType, log.km > 0.05 {
+            samples.append(HKCumulativeQuantitySample(type: HKQuantityType(distanceType),
+                                                      quantity: HKQuantity(unit: .meter(), doubleValue: log.km * 1000),
+                                                      start: start, end: end))
+        }
+        let builder = HKWorkoutBuilder(healthStore: hs, configuration: cfg, device: .local())
+        do {
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                builder.beginCollection(withStart: start) { _, error in
+                    if let error { c.resume(throwing: error) } else { c.resume() }
+                }
+            }
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                builder.add(samples) { _, error in
+                    if let error { c.resume(throwing: error) } else { c.resume() }
+                }
+            }
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                builder.endCollection(withEnd: end) { _, error in
+                    if let error { c.resume(throwing: error) } else { c.resume() }
+                }
+            }
+            builder.finishWorkout { _, _ in }
+        } catch {
+            // Speichern in Health ist optional – Fehler ignorieren.
+        }
+    }
+
     /// Speichert ein Krafttraining mit geschätztem Verbrauch.
     func saveWorkout(start: Date, end: Date, kcal: Double) async {
         guard isAvailable, end > start else { return }

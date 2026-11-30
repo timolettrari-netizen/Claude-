@@ -29,6 +29,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var store = store
+        ZStack {
         TabView(selection: $tab) {
             Tab("Heute", systemImage: "flame.fill", value: AppTab.today) {
                 TodayView(tab: $tab)
@@ -49,6 +50,10 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .fullScreenCover(isPresented: $store.showWorkout) {
             WorkoutView()
+        }
+        }
+        .fullScreenCover(item: $store.cardioLaunch) { setup in
+            CardioTrackerView(setup: setup, store: store)
         }
         .sheet(isPresented: $store.showGenerator) {
             GeneratorView()

@@ -37,6 +37,7 @@
 /* Begin PBXFileReference section */
 		CC0000000000000000000001 /* GymPlan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GymPlan.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000014 /* GymPlan.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GymPlan.entitlements; sourceTree = "<group>"; };
+		CC0000000000000000000017 /* GymPlan-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GymPlan-Info.plist"; sourceTree = "<group>"; };
 		CC0000000000000000000030 /* GymPlanWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GymPlanWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000032 /* GymPlanWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GymPlanWidget-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -84,6 +85,7 @@
 				CC0000000000000000000031 /* GymPlanWidget */,
 				CC0000000000000000000040 /* Shared */,
 				CC0000000000000000000014 /* GymPlan.entitlements */,
+				CC0000000000000000000017 /* GymPlan-Info.plist */,
 				CC0000000000000000000032 /* GymPlanWidget-Info.plist */,
 				CC0000000000000000000005 /* Products */,
 			);
@@ -305,6 +307,9 @@
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "GymPlan liest dein Gewicht und deine Schritte aus Apple Health, um Fortschritt und Kalorienziel zu berechnen.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GymPlan speichert deine Krafttrainings und dein Gewicht in Apple Health.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GymPlan zeichnet beim Laufen, Gehen und Radfahren Strecke und Tempo per GPS auf.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "GymPlan verbindet sich mit deiner Uhr oder deinem Brustgurt, um den Puls live anzuzeigen.";
+				INFOPLIST_FILE = "GymPlan-Info.plist";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -338,6 +343,9 @@
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "GymPlan liest dein Gewicht und deine Schritte aus Apple Health, um Fortschritt und Kalorienziel zu berechnen.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GymPlan speichert deine Krafttrainings und dein Gewicht in Apple Health.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GymPlan zeichnet beim Laufen, Gehen und Radfahren Strecke und Tempo per GPS auf.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "GymPlan verbindet sich mit deiner Uhr oder deinem Brustgurt, um den Puls live anzuzeigen.";
+				INFOPLIST_FILE = "GymPlan-Info.plist";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

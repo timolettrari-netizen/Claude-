@@ -27,6 +27,8 @@ struct TodayView: View {
                         WeekStrip()
                     }
 
+                    CardioStartCard()
+
                     TodayFoodCard { tab = .food }
 
                     WeeklyReviewCard()
