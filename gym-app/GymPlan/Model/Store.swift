@@ -67,7 +67,6 @@ final class Store {
         } catch {
             print("Speichern fehlgeschlagen: \(error)")
         }
-        WidgetBridge.publish(from: self)
     }
 
     private func load() {

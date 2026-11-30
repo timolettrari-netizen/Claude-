@@ -39,7 +39,6 @@
 		CC0000000000000000000014 /* GymPlan.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GymPlan.entitlements; sourceTree = "<group>"; };
 		CC0000000000000000000030 /* GymPlanWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GymPlanWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC0000000000000000000032 /* GymPlanWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GymPlanWidget-Info.plist"; sourceTree = "<group>"; };
-		CC0000000000000000000033 /* GymPlanWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GymPlanWidget.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -86,7 +85,6 @@
 				CC0000000000000000000040 /* Shared */,
 				CC0000000000000000000014 /* GymPlan.entitlements */,
 				CC0000000000000000000032 /* GymPlanWidget-Info.plist */,
-				CC0000000000000000000033 /* GymPlanWidget.entitlements */,
 				CC0000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -360,7 +358,6 @@
 		CC0000000000000000000041 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = GymPlanWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -385,7 +382,6 @@
 		CC0000000000000000000042 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = GymPlanWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";

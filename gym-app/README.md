@@ -58,8 +58,6 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - **Scheiben-Rechner** für Langhantel-Übungen (Menü „…“ an der Übung): zeigt, welche Scheiben pro Seite auf die Stange gehören.
 - **Live-Aktivität:** Pausen-Countdown, nächster Satz und Trainingszeit auf dem Sperrbildschirm und in der Dynamic Island.
 
-**Widget:** Nächstes Training, Kalorien heute, Wochenstand und Gewicht auf dem Home- oder Sperrbildschirm (klein, mittel, Sperrbildschirm). Hinzufügen: lange auf den Home-Bildschirm drücken → „Bearbeiten“ → „Widget hinzufügen“ → GymPlan.
-
 **Apple Health** (Einstellungen): Gewicht von Waage oder Garmin wird automatisch übernommen. Trainings und eingetragenes Gewicht landen in Health und zählen für die Aktivitätsringe.
 
 **KI-Coach** (Heute → ✨ oben links): Fragen zu Training und Ernährung mit deinen echten Daten, dazu ein **Wochenrückblick** und **Essen per Foto** (Kalorien- und Eiweißschätzung). Braucht einen eigenen API-Schlüssel von console.anthropic.com (Einstellungen → KI-Coach). Jede Antwort kostet ein paar Cent.
@@ -95,12 +93,12 @@ GymPlan/
   App/     App-Start, Tabs, Pausen-Mitteilung, Design (Hintergrund, Glas-Karten, Chips)
   Model/   Datenmodell, Übungsbibliothek, Plan-Generator, Store (Progression, Statistik, Speichern),
            Nutrition (Kalorienziel, Essensplan, Einkaufsliste)
-  Services/ Apple Health, Claude-Client, Schlüsselbund, Live-Aktivität, Widget-Daten, TorwartFit-Import
+  Services/ Apple Health, Claude-Client, Schlüsselbund, Live-Aktivität, TorwartFit-Import
   Views/   Heute, Plan, Generator, Training, Essen, Gewichtsziel, Fortschritt, Übungen, Coach, Einstellungen
   Resources/recipes.json   46 Rezepte mit Zutaten, Nährwerten und Zubereitung
   Assets.xcassets/  App-Icon, Akzentfarbe, Food/ (46 Fotos), Exercises/ (170 Übungsfotos)
-GymPlanWidget/  Home-Bildschirm-Widget und Live-Aktivität
-Shared/         Dateien, die App und Widget gemeinsam nutzen
+GymPlanWidget/  Live-Aktivität (Sperrbildschirm, Dynamic Island)
+Shared/         Daten der Live-Aktivität (App und Widget nutzen sie gemeinsam)
 ```
 
 Übungsfotos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (gemeinfrei).
