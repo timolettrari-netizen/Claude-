@@ -22,6 +22,8 @@ final class Store {
     var cardioLogs: [CardioLog] = []             // neueste zuerst
     var heartRateMax: Int? = nil                  // eigener Maximalpuls
     var voiceCoach = true
+    var egymMachines: [String] = ExerciseLibrary.egymOrder
+    var egymRounds = 1
     var coachChat: [ChatMessage] = []
     var reviews: [WeeklyReview] = []
 
@@ -57,6 +59,8 @@ final class Store {
         var cardioLogs: [CardioLog]?
         var heartRateMax: Int?
         var voiceCoach: Bool?
+        var egymMachines: [String]?
+        var egymRounds: Int?
         var coachChat: [ChatMessage]?
         var reviews: [WeeklyReview]?
     }
@@ -71,6 +75,7 @@ final class Store {
                  healthEnabled: healthEnabled, saveWorkoutsToHealth: saveWorkoutsToHealth,
                  externalWorkouts: externalWorkouts, activeEnergy: activeEnergy, warmupsEnabled: warmupsEnabled,
                  cardioLogs: cardioLogs, heartRateMax: heartRateMax, voiceCoach: voiceCoach,
+                 egymMachines: egymMachines, egymRounds: egymRounds,
                  coachChat: coachChat, reviews: reviews)
     }
 
@@ -117,6 +122,8 @@ final class Store {
         cardioLogs = (snap.cardioLogs ?? []).sorted { $0.date > $1.date }
         heartRateMax = snap.heartRateMax
         voiceCoach = snap.voiceCoach ?? true
+        egymMachines = (snap.egymMachines ?? ExerciseLibrary.egymOrder).filter { ExerciseLibrary.exercise($0) != nil }
+        egymRounds = snap.egymRounds ?? 1
         coachChat = snap.coachChat ?? []
         reviews = snap.reviews ?? []
     }
@@ -414,7 +421,7 @@ final class Store {
         case .machine, .dumbbell, .cable:
             guard work >= 20 else { return [] }
             steps = [(0.5, 10), (0.75, 5)]
-        case .bodyweight, .bar:
+        case .bodyweight, .bar, .egym:
             return []
         }
         let step = e.gear == .dumbbell ? 2.0 : 2.5
@@ -438,6 +445,35 @@ final class Store {
             return
         }
         active = ActiveWorkout(start: .now, dayName: "Freies Training", planDayID: nil, exercises: [])
+        showWorkout = true
+        save()
+        if restAlerts { RestNotifier.shared.requestAuthorization() }
+        WorkoutActivity.shared.start(store: self)
+    }
+
+    /// E-Gym-Zirkel: die gewählten Geräte in fester Reihenfolge, je Runde ein Satz
+    func startEGym(machines: [String], rounds: Int) {
+        guard active == nil else {
+            showWorkout = true
+            return
+        }
+        egymMachines = machines
+        egymRounds = rounds
+        let goal = plan?.settings.goal ?? .muscle
+        let level = plan?.settings.level ?? .intermediate
+        var items: [ActiveExercise] = []
+        for id in ExerciseLibrary.egymOrder where machines.contains(id) {
+            guard let e = ExerciseLibrary.exercise(id) else { continue }
+            let scheme = PlanGenerator.scheme(goal: goal, level: level, exercise: e, emphasized: false)
+            let sug = suggestion(exerciseID: id, low: scheme.low, high: scheme.high)
+            let hintW = sug.weight.map { Fmt.kg($0) } ?? ""
+            let sets = (0..<max(1, rounds)).map { _ in ActiveSet(hintWeight: hintW, hintReps: "\(sug.reps)") }
+            let note = sug.note ?? "Gewicht stellt sich am Gerät ein – trag das Gewicht vom Display ein."
+            items.append(ActiveExercise(exerciseID: id, repLow: scheme.low, repHigh: scheme.high,
+                                        rest: 45, sets: sets, note: note))
+        }
+        guard !items.isEmpty else { return }
+        active = ActiveWorkout(start: .now, dayName: "E-Gym Zirkel", planDayID: nil, exercises: items)
         showWorkout = true
         save()
         if restAlerts { RestNotifier.shared.requestAuthorization() }

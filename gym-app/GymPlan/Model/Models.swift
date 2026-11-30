@@ -78,7 +78,7 @@ enum EquipmentSetup: String, Codable, CaseIterable, Identifiable {
 
     var gear: Set<Gear> {
         switch self {
-        case .gym: return Set(Gear.allCases)
+        case .gym: return Set(Gear.allCases).subtracting([.egym])
         case .dumbbells: return [.dumbbell, .bodyweight, .bar]
         case .bodyweight: return [.bodyweight, .bar]
         }
@@ -254,7 +254,7 @@ enum MovementPattern: String, Codable, CaseIterable {
 }
 
 enum Gear: String, Codable, CaseIterable {
-    case barbell, dumbbell, machine, cable, bodyweight, bar
+    case barbell, dumbbell, machine, cable, bodyweight, bar, egym
 
     var title: String {
         switch self {
@@ -264,6 +264,7 @@ enum Gear: String, Codable, CaseIterable {
         case .cable: return "Kabelzug"
         case .bodyweight: return "Körpergewicht"
         case .bar: return "Stange / Barren"
+        case .egym: return "E-Gym"
         }
     }
 }
@@ -288,6 +289,7 @@ struct Exercise: Identifiable, Hashable {
         case .dumbbell: return 2
         case .machine, .cable: return 2.5
         case .bodyweight, .bar: return 2.5
+        case .egym: return 1
         }
     }
 

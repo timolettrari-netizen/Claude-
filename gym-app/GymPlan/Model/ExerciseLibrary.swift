@@ -2,7 +2,11 @@ import Foundation
 
 /// Alle Übungen. Innerhalb eines Bewegungsmusters gilt: weiter oben = wird bevorzugt eingeplant.
 enum ExerciseLibrary {
-    static let all: [Exercise] = [squat, hinge, lunge, push, pull, arms, legsIso, core, extra].flatMap { $0 }
+    static let all: [Exercise] = [squat, hinge, lunge, push, pull, arms, legsIso, core, extra, egym].flatMap { $0 }
+
+    /// E-Gym-Geräte in der Reihenfolge des Zirkels
+    static let egymOrder = ["egym_crunch", "egym_back", "egym_leg_ext", "egym_leg_curl", "egym_row",
+                            "egym_chest", "egym_rotation", "egym_pulldown", "egym_leg_press"]
 
     static let byID: [String: Exercise] = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -326,5 +330,27 @@ enum ExerciseLibrary {
            cues: ["Auf den Unterarmen am Barren stützen", "Knie zur Brust ziehen", "Ohne Schwung"]),
         ex("farmers_walk", "Farmer's Walk", .core, .dumbbell, timed: true,
            cues: ["Schwere Hanteln seitlich halten", "Aufrecht gehen, Bauch fest", "Zeit oder Strecke steigern"]),
+    ]
+    // MARK: E-Gym (smarte Geräte – Gewicht und Sitz stellen sich automatisch ein)
+
+    private static let egym: [Exercise] = [
+        ex("egym_crunch", "E-Gym Bauchtrainer", .core, .egym,
+           cues: ["Am Gerät einloggen – Sitz und Gewicht stellen sich ein", "Oberkörper kontrolliert nach vorne einrollen", "Dem Tempo-Balken auf dem Display folgen"]),
+        ex("egym_back", "E-Gym Rückentrainer", .hinge, .egym,
+           cues: ["Rücken an das Polster, Füße fest", "Oberkörper nach hinten strecken", "Langsam zurück, nicht ins Hohlkreuz"]),
+        ex("egym_leg_ext", "E-Gym Beinstrecker", .quadIso, .egym, avoid: [.knee],
+           cues: ["Knie auf Höhe des Drehpunkts", "Beine strecken, oben kurz halten", "Kontrolliert zurück"]),
+        ex("egym_leg_curl", "E-Gym Beinbeuger", .hamIso, .egym,
+           cues: ["Oberschenkel fixiert", "Fersen nach hinten unten ziehen", "Langsam zurück"]),
+        ex("egym_row", "E-Gym Rudermaschine", .horizontalPull, .egym, comp: true,
+           cues: ["Brust an das Polster", "Griffe zum Körper ziehen, Schulterblätter zusammen", "Arme kontrolliert strecken"]),
+        ex("egym_chest", "E-Gym Brustpresse", .horizontalPush, .egym, comp: true,
+           cues: ["Rücken an die Lehne", "Griffe nach vorne drücken", "Langsam zurück bis zur Dehnung"]),
+        ex("egym_rotation", "E-Gym Rumpf (Rotation)", .core, .egym,
+           cues: ["Becken bleibt fest, nur der Oberkörper dreht", "Kontrolliert zur Seite drehen", "Beide Seiten trainieren"]),
+        ex("egym_pulldown", "E-Gym Latzug", .verticalPull, .egym, comp: true,
+           cues: ["Oberschenkel unter den Polstern", "Griffe zur oberen Brust ziehen", "Oben die Arme ganz strecken"]),
+        ex("egym_leg_press", "E-Gym Beinpresse", .squat, .egym, comp: true,
+           cues: ["Füße hüftbreit auf der Platte", "Knie in Richtung Zehen", "Nicht ganz durchstrecken"]),
     ]
 }

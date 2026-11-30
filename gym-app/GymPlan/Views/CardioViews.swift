@@ -74,6 +74,7 @@ struct FreeTrainingSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var setupKind: ActivityKind?
+    @State private var showEGym = false
 
     var body: some View {
         NavigationStack {
@@ -82,14 +83,28 @@ struct FreeTrainingSheet: View {
                     Text("Wähle, was du machst. Zeit, Puls und Kalorien werden aufgezeichnet und zählen für dein Kalorienziel.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+
+                    Text("Krafttraining").font(.title3.bold()).padding(.top, 4)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         Button {
                             dismiss()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { store.startEmptyWorkout() }
                         } label: {
-                            freeTile(icon: "dumbbell.fill", title: "Kraft frei", subtitle: "Übungen selbst wählen")
+                            freeTile(icon: "dumbbell.fill", title: "Freies Krafttraining",
+                                     subtitle: "Übungen selbst wählen, Gewicht und Wdh. eintragen")
                         }
                         .buttonStyle(.plain)
+                        Button {
+                            showEGym = true
+                        } label: {
+                            freeTile(icon: "bolt.circle.fill", title: "E-Gym Zirkel",
+                                     subtitle: "\(store.egymMachines.count) Geräte · \(store.egymRounds) \(store.egymRounds == 1 ? "Runde" : "Runden")")
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text("Ausdauer & Sport").font(.title3.bold()).padding(.top, 8)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(ActivityKind.freeTypes) { kind in
                             Button {
                                 if kind.supportsIndoor || kind.outdoorGPS {
@@ -118,6 +133,9 @@ struct FreeTrainingSheet: View {
             }
             .sheet(item: $setupKind) { kind in
                 CardioSetupSheet(kind: kind, onStarted: { dismiss() })
+            }
+            .sheet(isPresented: $showEGym) {
+                EGymSetupSheet(onStarted: { dismiss() })
             }
         }
     }
@@ -1119,6 +1137,134 @@ struct CardioDetailView: View {
                     dismiss()
                 }
             }
+        }
+    }
+}
+
+// MARK: - E-Gym Zirkel
+
+struct EGymSetupSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var onStarted: (() -> Void)? = nil
+    @State private var selected: Set<String> = []
+    @State private var rounds = 1
+    @State private var loaded = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "bolt.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.white)
+                            .frame(width: 54, height: 54)
+                            .glassEffect(Glass.make(tint: Theme.accent), in: .circle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("E-Gym Zirkel").font(.title2.bold())
+                            Text("Smarte Geräte – Sitz und Gewicht stellen sich nach dem Einloggen automatisch ein.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Runden").font(.headline)
+                        Picker("Runden", selection: $rounds) {
+                            Text("1 Runde").tag(1)
+                            Text("2 Runden").tag(2)
+                            Text("3 Runden").tag(3)
+                        }
+                        .pickerStyle(.segmented)
+                        Text("Je Runde ein Satz an jedem Gerät, dazwischen 45 Sekunden zum Wechseln. Danach die nächste Runde.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .glassCard()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Geräte").font(.headline)
+                            Spacer()
+                            Button(selected.count == ExerciseLibrary.egymOrder.count ? "Keine" : "Alle") {
+                                if selected.count == ExerciseLibrary.egymOrder.count {
+                                    selected = []
+                                } else {
+                                    selected = Set(ExerciseLibrary.egymOrder)
+                                }
+                            }
+                            .font(.subheadline)
+                        }
+                        ForEach(Array(ExerciseLibrary.egymOrder.enumerated()), id: \.element) { index, id in
+                            let on = selected.contains(id)
+                            Button {
+                                if on { selected.remove(id) } else { selected.insert(id) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    ExerciseThumb(exerciseID: id, size: 46)
+                                        .opacity(on ? 1 : 0.4)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(index + 1). \(ExerciseLibrary.name(id).replacingOccurrences(of: "E-Gym ", with: ""))")
+                                            .font(.subheadline.weight(.semibold))
+                                        Text(store.lastText(for: id) ?? "Noch kein Eintrag")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                        .font(.title3)
+                                        .foregroundStyle(on ? Theme.accent : Color.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .glassCard()
+
+                    Button {
+                        start()
+                    } label: {
+                        Label("Zirkel starten", systemImage: "play.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(selected.isEmpty)
+
+                    Text("Trag nach jedem Satz das Gewicht vom Display und deine Wiederholungen ein. Die App schlägt beim nächsten Mal mehr Gewicht vor, sobald du überall die obere Wiederholungszahl schaffst, und zeigt deinen Fortschritt je Gerät.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 24)
+            }
+            .appBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+            }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                selected = Set(store.egymMachines)
+                rounds = store.egymRounds
+            }
+        }
+    }
+
+    private func start() {
+        let machines = ExerciseLibrary.egymOrder.filter { selected.contains($0) }
+        let r = rounds
+        dismiss()
+        onStarted?()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            store.startEGym(machines: machines, rounds: r)
         }
     }
 }

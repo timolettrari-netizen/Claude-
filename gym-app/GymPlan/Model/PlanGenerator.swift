@@ -237,7 +237,7 @@ enum PlanGenerator {
     /// Alternativen zum Tauschen: gleiches Muster, passende Ausrüstung zuerst.
     static func alternatives(for exerciseID: String, settings: PlanSettings?) -> [Exercise] {
         guard let current = ExerciseLibrary.exercise(exerciseID) else { return [] }
-        let gear = settings?.equipment.gear ?? Set(Gear.allCases)
+        let gear = settings?.equipment.gear ?? Set(Gear.allCases).subtracting([.egym])
         let limits = settings?.limitations ?? []
         let same = ExerciseLibrary.all.filter { $0.pattern == current.pattern && $0.id != current.id }
         let fitting = same.filter { gear.contains($0.gear) && $0.avoid.isDisjoint(with: limits) }
@@ -260,6 +260,7 @@ enum PlanGenerator {
         case .machine: return 0
         case .cable, .dumbbell: return 1
         case .bodyweight, .bar: return 2
+        case .egym: return 0
         case .barbell: return 3
         }
     }

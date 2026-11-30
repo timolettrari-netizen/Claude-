@@ -41,7 +41,9 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 **Laufen & freies Training** (Karte auf „Heute“)
 - **Herzzonentraining** (Zone 1–5 wählen, Coach sagt „schneller“ / „langsamer“), **freier Lauf**, **Long Run** (Streckenziel, Zone 2–3), **Intervalllauf** (7 Vorlagen oder eigenes Intervall) und **Spaziergang**.
 - Jeweils **draußen** mit GPS, Karte und Kilometer-Zeiten oder auf dem **Laufband**: Geschwindigkeit mit + / − einstellen, daraus berechnet die App Strecke und Tempo.
-- **Freies Training:** Kraft frei, Radfahren (draußen oder Ergometer), Wandern, Schwimmen, Fußball, HIIT, Crosstrainer, Rudergerät, Yoga, Sonstiges.
+- **Krafttraining frei:** Übungen selbst wählen und Gewicht/Wiederholungen eintragen.
+- **E-Gym Zirkel:** Bauchtrainer, Rückentrainer, Beinstrecker, Beinbeuger, Rudermaschine, Brustpresse, Rumpf (Rotation), Latzug, Beinpresse – Geräte an- und abwählen, 1–3 Runden, 45 s Wechselpause. Gewicht vom Display eintragen; Vorschlag, Bestleistungen und Fortschritt je Gerät wie bei allen Übungen.
+- **Freies Training:** Radfahren (draußen oder Ergometer), Wandern, Schwimmen, Fußball, HIIT, Crosstrainer, Rudergerät, Yoga, Sonstiges.
 - **Puls live** von der Garmin Forerunner („Herzfrequenz übertragen“) oder einem Brustgurt per Bluetooth, mit Pulszonen, Zeit pro Zone und Ø-/Max-Puls. Maximalpuls in den Einstellungen.
 - **Sprach-Coach:** Abschnitte, Kilometer, Puls und Ziele – auch bei gesperrtem iPhone, mit Live-Aktivität auf Sperrbildschirm und Dynamic Island.
 - Kalorien nach Puls (Keytel), sonst nach Strecke. Einheiten zählen fürs Kalorienziel und landen in Apple Health.
@@ -67,7 +69,7 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - **Automatik:** Jeden Montag wird dein tatsächliches Tempo der letzten 4 Wochen mit dem Plan verglichen und die Hälfte der Abweichung ausgeglichen (±300 kcal).
 - Gewichtsverlauf mit Soll-Linie, Fortschrittsbalken, Tempo pro Woche und Prognose, wann du das Ziel erreichst.
 
-**Übungen:** 130 Übungen nach Muskelgruppe, jede mit echten Fotos (Start ⇄ Ende), Suche, Ausführungstipps und deinem Fortschritt.
+**Übungen:** 139 Übungen (inkl. 9 E-Gym-Geräte) nach Muskelgruppe, jede mit echten Fotos (Start ⇄ Ende), Suche, Ausführungstipps und deinem Fortschritt.
 
 **Im Training außerdem**
 - **Aufwärmsätze** (A) für die ersten beiden schweren Grundübungen, z. B. 50 % × 8 und 75 % × 4. Sie zählen nicht in die Statistik und lassen sich in den Einstellungen abschalten.
