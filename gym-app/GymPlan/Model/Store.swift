@@ -15,6 +15,9 @@ final class Store {
     var eaten: Set<String> = []
     var foodLog: [FoodEntry] = []
     var healthEnabled = false
+    var saveWorkoutsToHealth = true
+    var externalWorkouts: [ExternalWorkout] = []     // neueste zuerst
+    var activeEnergy: [String: Int] = [:]            // "yyyy-MM-dd" → aktive kcal laut Uhr
     var warmupsEnabled = true
     var coachChat: [ChatMessage] = []
     var reviews: [WeeklyReview] = []
@@ -43,6 +46,9 @@ final class Store {
         var eaten: Set<String>?
         var foodLog: [FoodEntry]?
         var healthEnabled: Bool?
+        var saveWorkoutsToHealth: Bool?
+        var externalWorkouts: [ExternalWorkout]?
+        var activeEnergy: [String: Int]?
         var warmupsEnabled: Bool?
         var coachChat: [ChatMessage]?
         var reviews: [WeeklyReview]?
@@ -55,7 +61,8 @@ final class Store {
     private var snapshot: Snapshot {
         Snapshot(plan: plan, logs: logs, active: active, bodyWeights: bodyWeights, restAlerts: restAlerts,
                  profile: profile, mealPicks: mealPicks, eaten: eaten, foodLog: foodLog,
-                 healthEnabled: healthEnabled, warmupsEnabled: warmupsEnabled,
+                 healthEnabled: healthEnabled, saveWorkoutsToHealth: saveWorkoutsToHealth,
+                 externalWorkouts: externalWorkouts, activeEnergy: activeEnergy, warmupsEnabled: warmupsEnabled,
                  coachChat: coachChat, reviews: reviews)
     }
 
@@ -95,6 +102,9 @@ final class Store {
         mealPicks = (snap.mealPicks ?? [:]).filter { $0.key >= cutoff }
         eaten = (snap.eaten ?? []).filter { $0 >= cutoff }
         healthEnabled = snap.healthEnabled ?? false
+        saveWorkoutsToHealth = snap.saveWorkoutsToHealth ?? true
+        externalWorkouts = snap.externalWorkouts ?? []
+        activeEnergy = snap.activeEnergy ?? [:]
         warmupsEnabled = snap.warmupsEnabled ?? true
         coachChat = snap.coachChat ?? []
         reviews = snap.reviews ?? []
@@ -135,6 +145,8 @@ final class Store {
         foodLog = []
         coachChat = []
         reviews = []
+        externalWorkouts = []
+        activeEnergy = [:]
         WorkoutActivity.shared.end()
         RestNotifier.shared.cancel()
         save()
@@ -491,7 +503,7 @@ final class Store {
                              dayName: w.dayName, exercises: entries, prs: prs)
         logs.insert(log, at: 0)
         save()
-        if healthEnabled {
+        if healthEnabled && saveWorkoutsToHealth {
             let end = Date.now
             let kcal = 5.0 * currentKg * end.timeIntervalSince(w.start) / 3600
             Task { await HealthService.shared.saveWorkout(start: w.start, end: end, kcal: kcal) }

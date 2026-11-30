@@ -48,11 +48,28 @@ extension Store {
                     let sets = e.sets.map { $0.weight > 0 ? "\(Fmt.kg($0.weight))×\($0.reps)" : "\($0.reps)" }.joined(separator: ", ")
                     return "\(ExerciseLibrary.name(e.exerciseID)) [\(sets)]"
                 }
-                let pr = log.prs.isEmpty ? "" : " – Bestleistung: " + log.prs.map { ExerciseLibrary.name($0) }.joined(separator: ", ")
+                var pr = log.prs.isEmpty ? "" : " – Bestleistung: " + log.prs.map { ExerciseLibrary.name($0) }.joined(separator: ", ")
+                if let hr = log.avgHR { pr += " – Ø Puls \(hr)" + (log.maxHR.map { ", max. \($0)" } ?? "") }
                 lines.append("- \(log.date.formatted(.dateTime.weekday(.abbreviated).day().month())) \(log.dayName), \(Fmt.duration(log.duration)): " + ex.joined(separator: "; ") + pr)
             }
         }
-        if healthEnabled && stepsToday > 0 { lines.append("Schritte heute: \(stepsToday).") }
+        if healthEnabled {
+            if stepsToday > 0 { lines.append("Schritte heute: \(stepsToday).") }
+            if let today = activeEnergy[Self.dayKey(.now)] { lines.append("Aktive Kalorien heute laut Uhr: \(today).") }
+            if let m = measuredEverydayActive() { lines.append("Ø aktive Alltagskalorien laut Uhr (ohne Training): \(m) pro Tag.") }
+            let weekAgo = Self.calendar.date(byAdding: .day, value: -14, to: .now) ?? .now
+            let recent = externalWorkouts.filter { $0.start >= weekAgo }
+            if !recent.isEmpty {
+                lines.append("Aktivitäten von der Uhr (Garmin u. a.) der letzten 14 Tage:")
+                for w in recent.prefix(12) {
+                    var parts = [Fmt.duration(w.duration)]
+                    if let km = w.km { parts.append("\(km.formatted(.number.precision(.fractionLength(1)))) km") }
+                    if let kcal = w.kcal { parts.append("\(kcal) kcal") }
+                    if let hr = w.avgHR { parts.append("Ø Puls \(hr)") }
+                    lines.append("- \(w.start.formatted(.dateTime.weekday(.abbreviated).day().month())) \(w.name): " + parts.joined(separator: ", "))
+                }
+            }
+        }
         return lines.joined(separator: "\n")
     }
 

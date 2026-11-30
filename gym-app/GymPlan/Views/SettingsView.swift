@@ -62,6 +62,9 @@ struct SettingsView: View {
                     Label("Mit Apple Health verbinden", systemImage: "heart.fill")
                 }
                 if store.healthEnabled {
+                    Toggle(isOn: $store.saveWorkoutsToHealth) {
+                        Label("GymPlan-Trainings in Health speichern", systemImage: "square.and.arrow.down.on.square")
+                    }
                     Button("Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath") {
                         Task { await store.syncHealth() }
                     }
@@ -72,7 +75,7 @@ struct SettingsView: View {
             } header: {
                 Text("Apple Health")
             } footer: {
-                Text("Übernimmt Gewicht von deiner Waage, Garmin & Co. automatisch. Trainings und eingetragenes Gewicht werden in Health gespeichert und zählen für deine Aktivitätsringe.")
+                Text("Garmin: In Garmin Connect unter Einstellungen → Apple Health alles einschalten. Dann übernimmt GymPlan Gewicht, Schritte, aktive Kalorien und Trainings mit Puls. Zeichnest du das Krafttraining auf der Uhr auf, schalte „GymPlan-Trainings in Health speichern“ aus – sonst steht es doppelt in Health.")
             }
             .listRowBackground(Rectangle().fill(.thinMaterial))
 
@@ -129,6 +132,7 @@ struct SettingsView: View {
             if store.restAlerts { RestNotifier.shared.requestAuthorization() }
         }
         .onChange(of: store.warmupsEnabled) { store.save() }
+        .onChange(of: store.saveWorkoutsToHealth) { store.save() }
         .sheet(isPresented: $showKey) { CoachKeySheet() }
         .sheet(isPresented: $showCoach) { CoachView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in

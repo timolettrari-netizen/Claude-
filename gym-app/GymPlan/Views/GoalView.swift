@@ -65,6 +65,24 @@ struct GoalView: View {
                 }
                 .listRowBackground(Rectangle().fill(.thinMaterial))
 
+                if store.healthEnabled {
+                    Section {
+                        Toggle("Verbrauch von der Uhr nutzen", isOn: $draft.useMeasuredBurn)
+                        if let m = store.measuredEverydayActive() {
+                            LabeledContent("Alltag laut Uhr (Ø 7 Tage)", value: "\(m) kcal aktiv")
+                        } else {
+                            Text("Noch zu wenig Daten – es braucht aktive Kalorien von mindestens 4 der letzten 7 Tage.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text("Garmin & Apple Health")
+                    } footer: {
+                        Text("Statt der Alltagsstufe nimmt die App deinen gemessenen Verbrauch (aktive Kalorien ohne Trainings, Durchschnitt der letzten 7 Tage). Trainings von der Uhr – Lauf, Rad, Krafttraining – zählen am jeweiligen Tag mit der Hälfte ihres echten Verbrauchs.")
+                    }
+                    .listRowBackground(Rectangle().fill(.thinMaterial))
+                }
+
                 Section {
                     Toggle("Automatisch nachregeln", isOn: $draft.autoCalories)
                     Stepper(value: $draft.calorieAdjust, in: -500...500, step: 50) {
@@ -148,7 +166,8 @@ struct GoalView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 row("Grundumsatz", "\(Int(n.bmr.rounded())) kcal")
-                row("Verbrauch ohne Training", "\(Int(n.maintenance.rounded())) kcal")
+                row(n.measuredActive == nil ? "Verbrauch ohne Training" : "Verbrauch ohne Training (gemessen)",
+                    "\(Int(n.maintenance.rounded())) kcal")
                 if n.deficit > 0 {
                     row("Defizit pro Tag", "−\(n.deficit) kcal")
                     row("Geplantes Tempo", "−\(n.perWeek.formatted(.number.precision(.fractionLength(2)))) kg/Woche")

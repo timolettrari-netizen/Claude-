@@ -28,6 +28,10 @@ struct ProgressTab: View {
 
                     BodyWeightCard(showSheet: $showWeightSheet)
 
+                    if store.healthEnabled {
+                        WatchActivitiesCard()
+                    }
+
                     if !store.trackedExercises.isEmpty {
                         SectionTitle(text: "Übungen", trailing: "geschätztes 1RM")
                         ForEach(store.trackedExercises, id: \.self) { id in
@@ -493,6 +497,18 @@ struct WorkoutDetailView: View {
                             StatTile(value: "\(log.setCount)", label: "Sätze", icon: "list.number", tint: .blue)
                             StatTile(value: Fmt.volume(log.volume), label: "Volumen", icon: "scalemass.fill", tint: .purple)
                         }
+                        if let avg = log.avgHR {
+                            HStack(spacing: 12) {
+                                StatTile(value: "\(avg)", label: "Ø Puls", icon: "heart.fill", tint: .red)
+                                StatTile(value: log.maxHR.map { "\($0)" } ?? "–", label: "Max. Puls", icon: "heart.circle.fill", tint: .pink)
+                                StatTile(value: log.kcal.map { "\($0)" } ?? "–", label: "kcal", icon: "flame.fill", tint: .orange)
+                            }
+                            if let source = log.hrSource {
+                                Text("Von der Uhr: \(source)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                         ForEach(log.exercises) { e in
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
@@ -534,5 +550,81 @@ struct WorkoutDetailView: View {
             }
         }
         .appBackground()
+    }
+}
+
+// MARK: - Aktivitäten von der Uhr (Garmin über Apple Health)
+
+private struct WatchActivitiesCard: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        let others = store.otherWatchWorkouts
+        let weekStart = Store.startOfWeek()
+        let thisWeek = store.externalWorkouts.filter { $0.start >= weekStart }
+        let km = thisWeek.compactMap(\.km).reduce(0, +)
+        let kcal = thisWeek.compactMap(\.kcal).reduce(0, +)
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Von der Uhr", systemImage: "figure.run.circle")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    Task { await store.syncHealth() }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.subheadline)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Abgleichen")
+            }
+
+            if store.externalWorkouts.isEmpty {
+                Text("Noch keine Trainings gefunden. Prüfe in Garmin Connect unter Einstellungen → Apple Health, dass Aktivitäten an Health gesendet werden.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 12) {
+                    StatTile(value: "\(thisWeek.count)", label: "Diese Woche", icon: "figure.run", tint: .teal)
+                    StatTile(value: km > 0 ? "\(km.formatted(.number.precision(.fractionLength(1)))) km" : "–",
+                             label: "Strecke", icon: "point.topleft.down.to.point.bottomright.curvepath", tint: .blue)
+                    StatTile(value: "\(kcal)", label: "kcal", icon: "flame.fill", tint: .orange)
+                }
+                ForEach(others.prefix(8)) { w in
+                    HStack(spacing: 12) {
+                        Image(systemName: w.icon)
+                            .font(.headline)
+                            .foregroundStyle(.teal)
+                            .frame(width: 40, height: 40)
+                            .glassEffect(.regular, in: .circle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(w.name).font(.subheadline.weight(.semibold))
+                            Text(detail(w)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Text(w.start.formatted(.dateTime.weekday(.abbreviated).day().month()))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if store.externalWorkouts.contains(where: \.isStrength) {
+                    Text("Krafttrainings der Uhr, die zeitlich zu einem GymPlan-Training passen, werden dort mit Puls und Kalorien angezeigt.")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .glassCard()
+    }
+
+    private func detail(_ w: ExternalWorkout) -> String {
+        var parts = [Fmt.duration(w.duration)]
+        if let km = w.km { parts.append("\(km.formatted(.number.precision(.fractionLength(1)))) km") }
+        if let kcal = w.kcal { parts.append("\(kcal) kcal") }
+        if let hr = w.avgHR { parts.append("♥ \(hr)") }
+        return parts.joined(separator: " · ")
     }
 }

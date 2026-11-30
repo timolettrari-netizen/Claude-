@@ -285,6 +285,11 @@ struct WorkoutLog: Codable, Identifiable, Hashable {
     var dayName: String
     var exercises: [ExerciseLog]
     var prs: [String]
+    /// Von der Uhr (z. B. Garmin über Apple Health), wenn dort parallel ein Krafttraining lief
+    var avgHR: Int? = nil
+    var maxHR: Int? = nil
+    var kcal: Int? = nil
+    var hrSource: String? = nil
 
     var volume: Double { exercises.reduce(0.0) { $0 + $1.volume } }
     var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
@@ -296,6 +301,23 @@ struct BodyEntry: Codable, Identifiable, Hashable {
     var kg: Double
     /// nil = selbst eingetragen, "health" = aus Apple Health, "torwartfit" = übernommen
     var source: String? = nil
+}
+
+/// Training einer anderen App oder Uhr (Garmin Connect, Strava …) aus Apple Health
+struct ExternalWorkout: Codable, Identifiable, Hashable {
+    var id: String
+    var start: Date
+    var end: Date
+    var name: String
+    var icon: String
+    var isStrength: Bool
+    var kcal: Int?
+    var avgHR: Int?
+    var maxHR: Int?
+    var km: Double?
+    var source: String
+
+    var duration: TimeInterval { end.timeIntervalSince(start) }
 }
 
 struct ChatMessage: Codable, Identifiable, Hashable {

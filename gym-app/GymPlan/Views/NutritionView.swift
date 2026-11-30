@@ -172,10 +172,21 @@ private struct DaySummaryCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Badge(text: type.title, icon: type.icon, tint: type == .training ? Theme.accent : .green)
-                if type == .training {
-                    Badge(text: "+\(store.trainingBonus) kcal", icon: "bolt.fill", tint: .orange)
+                let bonus = store.trainingBonus(on: day)
+                if bonus > 0 {
+                    Badge(text: "+\(bonus) kcal", icon: "bolt.fill", tint: .orange)
                 }
                 Spacer()
+            }
+
+            let watch = store.watchWorkouts(on: day)
+            if !watch.isEmpty {
+                ForEach(watch) { w in
+                    Label("\(w.name) von der Uhr: \(w.kcal.map { "\($0) kcal" } ?? "–") · die Hälfte kommt aufs Ziel",
+                          systemImage: w.icon)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             HStack(spacing: 18) {

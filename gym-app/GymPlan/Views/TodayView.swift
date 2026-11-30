@@ -320,6 +320,22 @@ private struct TodayFoodCard: View {
                         .foregroundStyle(.green)
                 }
 
+                if store.healthEnabled {
+                    let active = store.activeEnergy[Store.dayKey(today)] ?? 0
+                    let watch = store.watchWorkouts(on: today)
+                    HStack(spacing: 12) {
+                        Label(store.stepsToday.formatted(), systemImage: "figure.walk")
+                        Label("\(active) kcal aktiv", systemImage: "flame")
+                        if let w = watch.first {
+                            Label(w.name, systemImage: w.icon)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                }
+
                 if store.profile.configured {
                     HStack {
                         Label("\(Fmt.kg(store.currentKg)) kg", systemImage: "scalemass")
@@ -356,7 +372,7 @@ struct WorkoutSummaryRow: View {
                         Badge(text: "\(log.prs.count) PR", icon: "trophy.fill", tint: .yellow)
                     }
                 }
-                Text("\(Fmt.duration(log.duration)) · \(log.setCount) Sätze · \(Fmt.volume(log.volume))")
+                Text("\(Fmt.duration(log.duration)) · \(log.setCount) Sätze · \(Fmt.volume(log.volume))\(log.avgHR.map { " · ♥ \($0)" } ?? "")")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

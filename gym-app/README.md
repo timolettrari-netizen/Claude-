@@ -58,7 +58,11 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - **Scheiben-Rechner** für Langhantel-Übungen (Menü „…“ an der Übung): zeigt, welche Scheiben pro Seite auf die Stange gehören.
 - **Live-Aktivität:** Pausen-Countdown, nächster Satz und Trainingszeit auf dem Sperrbildschirm und in der Dynamic Island.
 
-**Apple Health** (Einstellungen): Gewicht von Waage oder Garmin wird automatisch übernommen. Trainings und eingetragenes Gewicht landen in Health und zählen für die Aktivitätsringe.
+**Apple Health & Garmin** (Einstellungen → Apple Health): In Garmin Connect unter Einstellungen → Apple Health alles einschalten. Dann übernimmt GymPlan:
+- **Gewicht** von Waage oder Garmin (eigene Einträge haben Vorrang).
+- **Schritte und aktive Kalorien** – das Kalorienziel rechnet mit deinem gemessenen Alltagsverbrauch (Ø 7 Tage, ohne Trainings) statt mit einer Schätzung. Abschaltbar im Gewichtsziel.
+- **Trainings der Uhr:** Läufe, Rad und alles andere zählen am jeweiligen Tag mit der Hälfte ihres echten Verbrauchs fürs Kalorienziel und erscheinen im Fortschritt unter „Von der Uhr“.
+- **Puls beim Krafttraining:** Zeichnest du auf der Forerunner parallel „Krafttraining“ auf, ordnet GymPlan Ø- und Max-Puls und Kalorien deinem Training zu. Dann „GymPlan-Trainings in Health speichern“ ausschalten, sonst steht das Training doppelt in Health.
 
 **KI-Coach** (Heute → ✨ oben links): Fragen zu Training und Ernährung mit deinen echten Daten, dazu ein **Wochenrückblick** und **Essen per Foto** (Kalorien- und Eiweißschätzung). Braucht einen eigenen API-Schlüssel von console.anthropic.com (Einstellungen → KI-Coach). Jede Antwort kostet ein paar Cent.
 

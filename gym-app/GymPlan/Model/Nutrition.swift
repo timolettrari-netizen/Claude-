@@ -193,6 +193,8 @@ struct BodyProfile: Codable, Hashable {
     var goalDate = BodyProfile.date("2027-03-31")
     var autoCalories = true
     var calorieAdjust = 0
+    /// Alltagsverbrauch aus der Uhr (Garmin über Apple Health) statt aus der Aktivitätsstufe
+    var useMeasuredBurn = true
 
     static func date(_ s: String) -> Date {
         let parts = s.split(separator: "-").compactMap { Int($0) }
@@ -210,6 +212,8 @@ struct GoalNumbers {
     let direction: GoalDirection
     let bmr: Double
     let maintenance: Double
+    /// Ø aktiver Alltagsverbrauch laut Uhr (ohne Trainings), wenn er genutzt wird
+    let measuredActive: Int?
     /// Geplantes Defizit pro Tag in kcal (negativ = Überschuss)
     let deficit: Int
     /// Geplantes Tempo in kg pro Woche (positiv = abnehmen)
@@ -270,7 +274,13 @@ extension Store {
         // Grundumsatz nach Mifflin-St Jeor
         let base = 10 * kg + 6.25 * p.heightCm - 5 * Double(p.age)
         let bmr = p.sex == .male ? base + 5 : base - 161
-        let maintenance = bmr * p.activity.factor
+        var maintenance = bmr * p.activity.factor
+        var measured: Int?
+        if p.useMeasuredBurn, let m = measuredEverydayActive() {
+            // Grundumsatz + Verdauung (ca. 10 %) + gemessene Alltagsbewegung
+            measured = m
+            maintenance = bmr * 1.1 + Double(m)
+        }
 
         let deficit: Int
         switch direction {
@@ -302,7 +312,7 @@ extension Store {
         let protein = Int((reference * 1.8 / 5).rounded()) * 5
 
         return GoalNumbers(currentKg: kg, direction: direction, bmr: bmr, maintenance: maintenance,
-                           deficit: deficit, perWeek: perWeek, auto: auto, restDay: max(minimum, raw),
+                           measuredActive: measured, deficit: deficit, perWeek: perWeek, auto: auto, restDay: max(minimum, raw),
                            trainingBonus: bonus, protein: protein, belowMinimum: raw < minimum)
     }
 
@@ -359,15 +369,46 @@ extension Store {
     }
 
     func dayType(_ date: Date) -> DayType {
-        guard let plan else { return .rest }
-        let wd = Self.weekdayIndex(date)
-        if plan.days.contains(where: { $0.weekday == wd }) { return .training }
-        // An Tagen mit gespeichertem Training zählt es auch als Trainingstag
-        return trained(on: date) ? .training : .rest
+        if let plan, plan.days.contains(where: { $0.weekday == Self.weekdayIndex(date) }) { return .training }
+        // Gespeichertes Training oder eine echte Einheit von der Uhr (Lauf, Rad …) zählt auch
+        if trained(on: date) { return .training }
+        return watchWorkouts(on: date).contains { ($0.kcal ?? 0) >= 150 } ? .training : .rest
+    }
+
+    func watchWorkouts(on date: Date) -> [ExternalWorkout] {
+        externalWorkouts.filter { Self.calendar.isDate($0.start, inSameDayAs: date) }
+    }
+
+    /// Ø aktive Kalorien der letzten 7 vollen Tage laut Uhr, ohne die Trainings. Nil bei zu wenig Daten.
+    func measuredEverydayActive() -> Int? {
+        guard healthEnabled else { return nil }
+        let today = Self.calendar.startOfDay(for: .now)
+        var values: [Int] = []
+        for back in 1...7 {
+            guard let day = Self.calendar.date(byAdding: .day, value: -back, to: today),
+                  let active = activeEnergy[Self.dayKey(day)], active > 0 else { continue }
+            let workouts = watchWorkouts(on: day).compactMap(\.kcal).reduce(0, +)
+            values.append(max(0, active - workouts))
+        }
+        guard values.count >= 4 else { return nil }
+        return values.reduce(0, +) / values.count
+    }
+
+    /// Zusätzliche Kalorien an einem Tag: die Hälfte des Trainingsverbrauchs.
+    /// Gemessene Einheiten der Uhr zählen mit ihrem echten Wert, ein geplantes Gym-Training sonst geschätzt.
+    func trainingBonus(on date: Date) -> Int {
+        let ext = watchWorkouts(on: date)
+        var burn = Double(ext.compactMap(\.kcal).reduce(0, +))
+        let gymDay = (plan?.days.contains { $0.weekday == Self.weekdayIndex(date) } ?? false) || trained(on: date)
+        if gymDay && !ext.contains(where: \.isStrength) {
+            let minutes = Double(plan?.settings.minutes ?? 60)
+            burn += 5.0 * currentKg * minutes / 60
+        }
+        return Int((burn * 0.5 / 10).rounded()) * 10
     }
 
     func calorieTarget(on date: Date) -> Int {
-        baseIntake + (dayType(date) == .training ? trainingBonus : 0)
+        baseIntake + trainingBonus(on: date)
     }
 
     // MARK: Mahlzeiten
@@ -480,7 +521,7 @@ extension Store {
 // Fehlertolerantes Laden: fehlende Felder (z. B. aus älteren Versionen) bekommen den Standardwert.
 extension BodyProfile {
     private enum CodingKeys: String, CodingKey {
-        case configured, sex, heightCm, age, activity, startKg, startDate, goalKg, goalDate, autoCalories, calorieAdjust
+        case configured, sex, heightCm, age, activity, startKg, startDate, goalKg, goalDate, autoCalories, calorieAdjust, useMeasuredBurn
     }
 
     init(from decoder: Decoder) throws {
@@ -497,5 +538,6 @@ extension BodyProfile {
         goalDate = try c.decodeIfPresent(Date.self, forKey: .goalDate) ?? goalDate
         autoCalories = try c.decodeIfPresent(Bool.self, forKey: .autoCalories) ?? autoCalories
         calorieAdjust = try c.decodeIfPresent(Int.self, forKey: .calorieAdjust) ?? calorieAdjust
+        useMeasuredBurn = try c.decodeIfPresent(Bool.self, forKey: .useMeasuredBurn) ?? useMeasuredBurn
     }
 }
