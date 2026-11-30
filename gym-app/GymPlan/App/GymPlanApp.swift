@@ -58,6 +58,10 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) {
             if scenePhase == .background { store.save() }
+            if scenePhase == .active {
+                Task { await store.syncHealth() }
+                WidgetBridge.publish(from: store)
+            }
         }
     }
 }

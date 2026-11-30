@@ -5,8 +5,11 @@ struct SettingsView: View {
     @Environment(Store.self) private var store
     @State private var exportURL: URL?
     @State private var importing = false
+    @State private var importTorwartFit = false
     @State private var confirmReset = false
     @State private var message: String?
+    @State private var showKey = false
+    @State private var showCoach = false
 
     var body: some View {
         @Bindable var store = store
@@ -43,10 +46,46 @@ struct SettingsView: View {
                 Toggle(isOn: $store.restAlerts) {
                     Label("Mitteilung bei Pausenende", systemImage: "bell.badge")
                 }
+                Toggle(isOn: $store.warmupsEnabled) {
+                    Label("Aufwärmsätze vorschlagen", systemImage: "flame")
+                }
             } header: {
                 Text("Training")
             } footer: {
-                Text("Meldet sich mit Ton, wenn die Satzpause vorbei ist – auch wenn das iPhone gesperrt ist.")
+                Text("Die Pausen-Mitteilung meldet sich auch bei gesperrtem iPhone. Aufwärmsätze gibt es für die ersten beiden schweren Grundübungen eines Trainings. Sie zählen nicht in die Statistik.")
+            }
+            .listRowBackground(Rectangle().fill(.thinMaterial))
+
+            Section {
+                Toggle(isOn: Binding(get: { store.healthEnabled },
+                                     set: { on in Task { await store.setHealth(enabled: on) } })) {
+                    Label("Mit Apple Health verbinden", systemImage: "heart.fill")
+                }
+                if store.healthEnabled {
+                    Button("Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath") {
+                        Task { await store.syncHealth() }
+                    }
+                    if store.stepsToday > 0 {
+                        LabeledContent("Schritte heute", value: "\(store.stepsToday)")
+                    }
+                }
+            } header: {
+                Text("Apple Health")
+            } footer: {
+                Text("Übernimmt Gewicht von deiner Waage, Garmin & Co. automatisch. Trainings und eingetragenes Gewicht werden in Health gespeichert und zählen für deine Aktivitätsringe.")
+            }
+            .listRowBackground(Rectangle().fill(.thinMaterial))
+
+            Section {
+                Button("Coach öffnen", systemImage: "sparkles") { showCoach = true }
+                Button(store.hasCoachKey ? "API-Schlüssel ändern" : "API-Schlüssel eintragen", systemImage: "key") {
+                    showKey = true
+                }
+                LabeledContent("Status", value: store.hasCoachKey ? "Bereit" : "Kein Schlüssel")
+            } header: {
+                Text("KI-Coach")
+            } footer: {
+                Text("Coach, Wochenrückblick und Essen per Foto nutzen Claude mit deinem eigenen Schlüssel von console.anthropic.com. Jede Antwort kostet ein paar Cent.")
             }
             .listRowBackground(Rectangle().fill(.thinMaterial))
 
@@ -57,6 +96,11 @@ struct SettingsView: View {
                     }
                 }
                 Button("Backup importieren", systemImage: "square.and.arrow.down") {
+                    importTorwartFit = false
+                    importing = true
+                }
+                Button("Aus TorwartFit übernehmen", systemImage: "arrow.down.doc") {
+                    importTorwartFit = true
                     importing = true
                 }
                 Button("Alle Daten löschen", systemImage: "trash", role: .destructive) {
@@ -65,7 +109,7 @@ struct SettingsView: View {
             } header: {
                 Text("Daten")
             } footer: {
-                Text("Alle Daten bleiben nur auf deinem iPhone. Mit dem Backup kannst du sie sichern oder auf ein neues Gerät übertragen.")
+                Text("Alle Daten bleiben nur auf deinem iPhone. Mit dem Backup kannst du sie sichern oder auf ein neues Gerät übertragen. TorwartFit: dort Profil → Backup exportieren, Datei in „Dateien“ sichern und hier auswählen – Gewichtsverlauf, Trainingsgewichte und Körperdaten werden übernommen.")
             }
             .listRowBackground(Rectangle().fill(.thinMaterial))
 
@@ -84,14 +128,21 @@ struct SettingsView: View {
             store.save()
             if store.restAlerts { RestNotifier.shared.requestAuthorization() }
         }
+        .onChange(of: store.warmupsEnabled) { store.save() }
+        .sheet(isPresented: $showKey) { CoachKeySheet() }
+        .sheet(isPresented: $showCoach) { CoachView() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 do {
-                    try store.importBackup(from: url)
-                    message = "Backup wurde geladen."
+                    if importTorwartFit {
+                        message = try store.importTorwartFit(from: url).text
+                    } else {
+                        try store.importBackup(from: url)
+                        message = "Backup wurde geladen."
+                    }
                 } catch {
                     message = "Die Datei konnte nicht gelesen werden."
                 }

@@ -64,11 +64,11 @@ struct ExerciseRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.subheadline)
-                .foregroundStyle(exercise.muscle.color)
-                .frame(width: 34, height: 34)
-                .background(exercise.muscle.color.opacity(0.15), in: .rect(cornerRadius: 10))
+            ExerciseThumb(exerciseID: exercise.id, size: 46)
+                .overlay(alignment: .bottomTrailing) {
+                    MuscleDot(muscle: exercise.muscle, size: 9)
+                        .padding(3)
+                }
             VStack(alignment: .leading, spacing: 2) {
                 Text(exercise.name).font(.subheadline.weight(.semibold))
                 Text("\(exercise.gear.title)\(exercise.compound ? " · Grundübung" : "")")
@@ -80,15 +80,6 @@ struct ExerciseRow: View {
         .contentShape(Rectangle())
     }
 
-    private var icon: String {
-        switch exercise.gear {
-        case .barbell, .dumbbell: return "dumbbell.fill"
-        case .machine: return "gearshape.2.fill"
-        case .cable: return "cable.connector"
-        case .bodyweight: return "figure.core.training"
-        case .bar: return "figure.play"
-        }
-    }
 }
 
 struct ExercisePickerSheet: View {
@@ -129,6 +120,8 @@ struct ExerciseDetailView: View {
             if let e = ExerciseLibrary.exercise(exerciseID) {
                 ScrollView {
                     VStack(spacing: 14) {
+                        ExercisePhoto(exerciseID: e.id)
+
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(spacing: 8) {
                                 Badge(text: e.muscle.title, tint: e.muscle.color)
@@ -163,6 +156,10 @@ struct ExerciseDetailView: View {
                         .glassCard()
 
                         progressCard(e)
+
+                        Text("Übungsfotos: Free Exercise DB (gemeinfrei)")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 24)

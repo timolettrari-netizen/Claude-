@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct NutritionView: View {
     @Environment(Store.self) private var store
@@ -518,7 +519,7 @@ private struct FoodLogCard: View {
         let entries = store.foods(on: day)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("Sonstiges Essen", systemImage: "square.and.pencil").font(.headline)
+                Label("Sonstiges Essen", systemImage: "camera.fill").font(.headline)
                 Spacer()
                 Button(action: onAdd) {
                     Image(systemName: "plus")
@@ -529,7 +530,7 @@ private struct FoodLogCard: View {
                 .buttonBorderShape(.circle)
             }
             if entries.isEmpty {
-                Text("Auswärts gegessen oder etwas extra? Hier eintragen, damit die Bilanz stimmt.")
+                Text("Auswärts gegessen oder etwas extra? Foto machen – der Coach schätzt Kalorien und Eiweiß.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -555,42 +556,44 @@ private struct FoodLogCard: View {
     }
 }
 
+/// Essen erfassen: Foto oder Beschreibung → Schätzung durch den Coach → prüfen → speichern.
 private struct AddFoodSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let day: Date
+
+    @State private var pick: PhotosPickerItem?
+    @State private var image: UIImage?
+    @State private var showCamera = false
+    @State private var hint = ""
+    @State private var busy = false
+    @State private var errorText: String?
+    @State private var comment = ""
     @State private var name = ""
     @State private var kcal = ""
     @State private var protein = ""
+    @State private var carbs = ""
+    @State private var fat = ""
+    @State private var showKey = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                TextField("Was hast du gegessen?", text: $name)
-                HStack {
-                    TextField("Kalorien", text: $kcal).keyboardType(.numberPad)
-                    Text("kcal").foregroundStyle(.secondary)
-                }
-                HStack {
-                    TextField("Eiweiß", text: $protein).keyboardType(.numberPad)
-                    Text("g").foregroundStyle(.secondary)
-                }
-                Section("Schnell eintragen") {
-                    ForEach(quick, id: \.0) { item in
-                        Button {
-                            name = item.0
-                            kcal = "\(item.1)"
-                            protein = "\(item.2)"
-                        } label: {
-                            HStack {
-                                Text(item.0)
-                                Spacer()
-                                Text("\(item.1) kcal").foregroundStyle(.secondary)
-                            }
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    photoCard
+                    valuesCard
+                    if !comment.isEmpty {
+                        Label(comment, systemImage: "sparkles")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .glassCard(padding: 14, radius: 20)
                     }
+                    quickCard
                 }
+                .padding(.horizontal)
+                .padding(.bottom, 24)
             }
+            .appBackground()
             .navigationTitle("Essen eintragen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -598,24 +601,300 @@ private struct AddFoodSheet: View {
                     Button("Abbrechen") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
-                        let date = Store.calendar.isDateInToday(day) ? Date.now : day.addingTimeInterval(12 * 3600)
-                        store.addFood(FoodEntry(date: date,
-                                                name: name.isEmpty ? "Essen" : name,
-                                                kcal: Int(kcal) ?? 0,
-                                                protein: Int(protein) ?? 0))
-                        dismiss()
-                    }
-                    .disabled(Int(kcal) == nil)
+                    Button("Sichern") { saveEntry() }
+                        .disabled(Int(kcal) == nil)
                 }
             }
+            .onChange(of: pick) {
+                if let item = pick { load(item) }
+            }
+            .fullScreenCover(isPresented: $showCamera) {
+                PhotoCamera { img in
+                    showCamera = false
+                    if let img { image = img }
+                }
+                .ignoresSafeArea()
+            }
+            .sheet(isPresented: $showKey) { CoachKeySheet() }
         }
-        .presentationDetents([.medium, .large])
+    }
+
+    private var photoCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Foto vom Essen", systemImage: "camera.fill").font(.headline)
+            if let image {
+                Color.black
+                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                    .clipShape(.rect(cornerRadius: 18))
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            self.image = nil
+                            pick = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(.white, .black.opacity(0.5))
+                        }
+                        .padding(8)
+                        .accessibilityLabel("Foto entfernen")
+                    }
+            }
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button {
+                            showCamera = true
+                        } label: {
+                            Label("Kamera", systemImage: "camera")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    PhotosPicker(selection: $pick, matching: .images) {
+                        Label("Aus Fotos", systemImage: "photo")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                }
+            }
+            TextField("Was und wie viel? (optional, z. B. „halber Döner“)", text: $hint, axis: .vertical)
+                .lineLimit(1...3)
+                .padding(12)
+                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 14))
+            Button {
+                estimate()
+            } label: {
+                HStack(spacing: 8) {
+                    if busy { ProgressView() } else { Image(systemName: "sparkles") }
+                    Text(busy ? "Coach schätzt …" : "Kalorien schätzen lassen")
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(busy || (image == nil && hint.trimmingCharacters(in: .whitespaces).isEmpty))
+            if let errorText {
+                Label(errorText, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            if !store.hasCoachKey {
+                Button("Für die Schätzung API-Schlüssel eintragen") { showKey = true }
+                    .font(.caption)
+            }
+        }
+        .glassCard()
+    }
+
+    private var valuesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Name des Essens", text: $name)
+                .font(.headline)
+            HStack(spacing: 8) {
+                numberField("kcal", $kcal)
+                numberField("Eiweiß g", $protein)
+                numberField("KH g", $carbs)
+                numberField("Fett g", $fat)
+            }
+            Text("Schätzwerte – Portionen auf Fotos sind schwer zu erkennen. Im Zweifel anpassen.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .glassCard()
+    }
+
+    private var quickCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Schnell eintragen").font(.headline)
+            ForEach(quick, id: \.0) { item in
+                Button {
+                    name = item.0
+                    kcal = "\(item.1)"
+                    protein = "\(item.2)"
+                    carbs = ""
+                    fat = ""
+                } label: {
+                    HStack {
+                        Text(item.0)
+                        Spacer()
+                        Text("\(item.1) kcal").foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .glassCard()
+    }
+
+    private func numberField(_ label: String, _ value: Binding<String>) -> some View {
+        VStack(spacing: 4) {
+            TextField("0", text: value)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.center)
+                .font(.title3.bold().monospacedDigit())
+                .padding(.vertical, 8)
+                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 12))
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
     }
 
     private var quick: [(String, Int, Int)] {
         [("Hartgekochtes Ei", 75, 6), ("Skyr, 150 g", 95, 16), ("Proteinriegel", 200, 20), ("Banane", 105, 1),
          ("Mandeln, 20 g", 120, 4), ("Döner", 750, 35), ("Pizza (ganze)", 900, 35), ("Bier, 0,5 l", 210, 2)]
+    }
+
+    private func load(_ item: PhotosPickerItem) {
+        Task {
+            if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
+                image = img
+            } else {
+                errorText = "Das Foto konnte nicht geladen werden."
+            }
+        }
+    }
+
+    private func estimate() {
+        guard store.hasCoachKey else {
+            showKey = true
+            return
+        }
+        busy = true
+        errorText = nil
+        let jpeg = image.flatMap { Self.jpeg($0) }
+        let note = hint.trimmingCharacters(in: .whitespacesAndNewlines)
+        let remaining = store.calorieTarget(on: day) - store.eatenTotals(on: day).kcal
+        let system = Self.systemPrompt(store)
+        Task {
+            do {
+                var content: [[String: Any]] = []
+                if let jpeg { content.append(ClaudeClient.imageBlock(jpeg)) }
+                var text = jpeg == nil ? "Kein Foto, nur Beschreibung." : "Schätze das Essen auf dem Foto."
+                if !note.isEmpty { text += " Angabe von mir: \(note)" }
+                text += " Mein Kalorienbudget für den Tag ist vor diesem Essen noch ca. \(remaining) kcal."
+                content.append(["type": "text", "text": text])
+                let raw = try await ClaudeClient.stream(system: system,
+                                                        rawMessages: [["role": "user", "content": content]],
+                                                        effort: "medium", maxTokens: 2000,
+                                                        format: Self.schema) { _ in }
+                guard let obj = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] else {
+                    throw ClaudeClient.ClaudeError.http(0, "Antwort nicht lesbar")
+                }
+                name = obj["name"] as? String ?? ""
+                kcal = Self.num(obj["kcal"])
+                protein = Self.num(obj["protein"])
+                carbs = Self.num(obj["carbs"])
+                fat = Self.num(obj["fat"])
+                let portion = obj["portion"] as? String ?? ""
+                let c = obj["comment"] as? String ?? ""
+                comment = [portion.isEmpty ? "" : "Annahme: \(portion)", c].filter { !$0.isEmpty }.joined(separator: "\n")
+            } catch {
+                errorText = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    private func saveEntry() {
+        let date = Store.calendar.isDateInToday(day) ? Date.now : day.addingTimeInterval(12 * 3600)
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        store.addFood(FoodEntry(date: date,
+                                name: trimmed.isEmpty ? "Essen" : trimmed,
+                                kcal: Int(kcal) ?? 0,
+                                protein: Int(protein) ?? 0,
+                                carbs: Int(carbs),
+                                fat: Int(fat),
+                                note: comment.isEmpty ? nil : comment))
+        dismiss()
+    }
+
+    static func num(_ v: Any?) -> String {
+        if let i = v as? Int { return String(i) }
+        if let d = v as? Double { return String(Int(d.rounded())) }
+        if let n = v as? NSNumber { return String(n.intValue) }
+        return ""
+    }
+
+    /// Foto verkleinern (längste Seite 1024 px) und als JPEG
+    static func jpeg(_ img: UIImage) -> Data? {
+        let maxSide: CGFloat = 1024
+        let scale = min(1, maxSide / max(img.size.width, img.size.height))
+        let size = CGSize(width: img.size.width * scale, height: img.size.height * scale)
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+        return small.jpegData(compressionQuality: 0.7)
+    }
+
+    static let schema: [String: Any] = [
+        "type": "object",
+        "properties": [
+            "name": ["type": "string"],
+            "portion": ["type": "string"],
+            "kcal": ["type": "integer"],
+            "protein": ["type": "integer"],
+            "carbs": ["type": "integer"],
+            "fat": ["type": "integer"],
+            "comment": ["type": "string"],
+        ],
+        "required": ["name", "portion", "kcal", "protein", "carbs", "fat", "comment"],
+        "additionalProperties": false,
+    ]
+
+    static func systemPrompt(_ store: Store) -> String {
+        var who = "Du schätzt Nährwerte von Essen für die Gym-App GymPlan."
+        if store.profile.configured {
+            let goal: String
+            switch store.goalDirection {
+            case .lose: goal = "möchte abnehmen und Muskeln erhalten"
+            case .gain: goal = "möchte Muskeln aufbauen"
+            case .keep: goal = "möchte sein Gewicht halten"
+            }
+            who += " Der Nutzer wiegt etwa \(Fmt.kg(store.currentKg)) kg, \(goal) und braucht viel Eiweiß (Ziel \(store.proteinTarget) g am Tag)."
+        }
+        return who + """
+
+        Schätze die gezeigte bzw. beschriebene Portion so genau wie möglich. Nutze Größenhinweise im Bild (Teller, Besteck, Hand, Verpackung). \
+        Eine Angabe des Nutzers zur Menge hat Vorrang vor dem Bild. Bei Unsicherheit eher etwas höher schätzen als zu niedrig.
+
+        Felder:
+        - name: kurzer deutscher Name des Gerichts (z. B. „Döner mit Soße“).
+        - portion: deine Annahme zur Menge in wenigen Worten (z. B. „ganzer Döner, ca. 400 g“).
+        - kcal, protein, carbs, fat: ganze Zahlen für die gesamte Portion (Gramm bei den Makros).
+        - comment: ein bis zwei kurze Sätze auf Deutsch, per Du: Einordnung zum Tagesbudget und ein konkreter Tipp. Nicht belehrend.
+        Wenn auf dem Foto kein Essen zu sehen ist: name „Kein Essen erkannt“, alle Zahlen 0, im comment kurz sagen, was zu tun ist.
+        """
+    }
+}
+
+/// Kamera für ein Foto
+struct PhotoCamera: UIViewControllerRepresentable {
+    let done: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let p = UIImagePickerController()
+        p.sourceType = .camera
+        p.delegate = context.coordinator
+        return p
+    }
+
+    func updateUIViewController(_ vc: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (UIImage?) -> Void
+        init(done: @escaping (UIImage?) -> Void) { self.done = done }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
     }
 }
 

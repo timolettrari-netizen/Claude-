@@ -51,7 +51,20 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - **Automatik:** Jeden Montag wird dein tatsächliches Tempo der letzten 4 Wochen mit dem Plan verglichen und die Hälfte der Abweichung ausgeglichen (±300 kcal).
 - Gewichtsverlauf mit Soll-Linie, Fortschrittsbalken, Tempo pro Woche und Prognose, wann du das Ziel erreichst.
 
-**Übungen:** 85 Übungen nach Muskelgruppe, mit Suche, Ausführungstipps und deinem Fortschritt.
+**Übungen:** 85 Übungen nach Muskelgruppe, jede mit echten Fotos (Start ⇄ Ende), Suche, Ausführungstipps und deinem Fortschritt.
+
+**Im Training außerdem**
+- **Aufwärmsätze** (A) für die ersten beiden schweren Grundübungen, z. B. 50 % × 8 und 75 % × 4. Sie zählen nicht in die Statistik und lassen sich in den Einstellungen abschalten.
+- **Scheiben-Rechner** für Langhantel-Übungen (Menü „…“ an der Übung): zeigt, welche Scheiben pro Seite auf die Stange gehören.
+- **Live-Aktivität:** Pausen-Countdown, nächster Satz und Trainingszeit auf dem Sperrbildschirm und in der Dynamic Island.
+
+**Widget:** Nächstes Training, Kalorien heute, Wochenstand und Gewicht auf dem Home- oder Sperrbildschirm (klein, mittel, Sperrbildschirm). Hinzufügen: lange auf den Home-Bildschirm drücken → „Bearbeiten“ → „Widget hinzufügen“ → GymPlan.
+
+**Apple Health** (Einstellungen): Gewicht von Waage oder Garmin wird automatisch übernommen. Trainings und eingetragenes Gewicht landen in Health und zählen für die Aktivitätsringe.
+
+**KI-Coach** (Heute → ✨ oben links): Fragen zu Training und Ernährung mit deinen echten Daten, dazu ein **Wochenrückblick** und **Essen per Foto** (Kalorien- und Eiweißschätzung). Braucht einen eigenen API-Schlüssel von console.anthropic.com (Einstellungen → KI-Coach). Jede Antwort kostet ein paar Cent.
+
+**Aus TorwartFit übernehmen** (Einstellungen → Daten): In TorwartFit unter Profil → Backup exportieren, Datei in „Dateien“ sichern, hier auswählen. Übernommen werden Gewichtsverlauf, Gym-Trainings mit Gewichten und Wiederholungen (damit die Progression nicht bei null startet) sowie Körperdaten und Gewichtsziel.
 
 **Einstellungen:** Backup exportieren und importieren (JSON), Pausen-Mitteilung, alle Daten löschen. Alles bleibt lokal auf dem iPhone.
 
@@ -82,7 +95,12 @@ GymPlan/
   App/     App-Start, Tabs, Pausen-Mitteilung, Design (Hintergrund, Glas-Karten, Chips)
   Model/   Datenmodell, Übungsbibliothek, Plan-Generator, Store (Progression, Statistik, Speichern),
            Nutrition (Kalorienziel, Essensplan, Einkaufsliste)
-  Views/   Heute, Plan, Generator, Training, Essen, Gewichtsziel, Fortschritt, Übungen, Einstellungen
+  Services/ Apple Health, Claude-Client, Schlüsselbund, Live-Aktivität, Widget-Daten, TorwartFit-Import
+  Views/   Heute, Plan, Generator, Training, Essen, Gewichtsziel, Fortschritt, Übungen, Coach, Einstellungen
   Resources/recipes.json   46 Rezepte mit Zutaten, Nährwerten und Zubereitung
-  Assets.xcassets/  App-Icon, Akzentfarbe, Food/ (46 Fotos)
+  Assets.xcassets/  App-Icon, Akzentfarbe, Food/ (46 Fotos), Exercises/ (170 Übungsfotos)
+GymPlanWidget/  Home-Bildschirm-Widget und Live-Aktivität
+Shared/         Dateien, die App und Widget gemeinsam nutzen
 ```
+
+Übungsfotos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (gemeinfrei).

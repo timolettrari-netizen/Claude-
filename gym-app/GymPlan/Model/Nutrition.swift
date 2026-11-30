@@ -114,6 +114,9 @@ struct FoodEntry: Codable, Identifiable, Hashable {
     var name: String
     var kcal: Int
     var protein: Int
+    var carbs: Int? = nil
+    var fat: Int? = nil
+    var note: String? = nil
 }
 
 struct ShoppingItem: Identifiable, Hashable {
@@ -452,7 +455,7 @@ extension Store {
         let f = foods(on: date)
         let kcal = m.reduce(0) { $0 + $1.kcal } + f.reduce(0) { $0 + $1.kcal }
         let protein = m.reduce(0) { $0 + $1.protein } + f.reduce(0) { $0 + $1.protein }
-        let carbs = m.reduce(0) { $0 + $1.carbs }
+        let carbs = m.reduce(0) { $0 + $1.carbs } + f.reduce(0) { $0 + ($1.carbs ?? 0) }
         return (kcal, protein, carbs)
     }
 

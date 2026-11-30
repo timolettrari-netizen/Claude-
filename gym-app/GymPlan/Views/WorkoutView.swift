@@ -29,7 +29,10 @@ struct WorkoutView: View {
             }
             .appBackground()
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            WorkoutActivity.shared.start(store: store)
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
@@ -200,7 +203,7 @@ private struct WorkoutHeader: View {
 
     private var currentVolume: Double {
         workout.exercises.reduce(0.0) { total, ex in
-            total + ex.sets.filter(\.done).reduce(0.0) { sum, s in
+            total + ex.sets.filter { $0.done && !$0.isWarmup }.reduce(0.0) { sum, s in
                 sum + (Fmt.parse(s.weight) ?? 0) * Double(Int(s.reps) ?? 0)
             }
         }
@@ -217,14 +220,24 @@ private struct ActiveExerciseCard: View {
     let onRemove: () -> Void
 
     @State private var showInfo = false
+    @State private var showPlates = false
 
     var body: some View {
         let info = ExerciseLibrary.exercise(item.exerciseID)
         let timed = info?.timed ?? false
         let allDone = !item.sets.isEmpty && item.sets.allSatisfy(\.done)
+        let workingSets = item.sets.filter { !$0.isWarmup }
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
+                Button {
+                    showInfo = true
+                } label: {
+                    ExerciseThumb(exerciseID: item.exerciseID, size: 50)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ausführung ansehen")
+
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         if let info { MuscleDot(muscle: info.muscle) }
@@ -232,13 +245,16 @@ private struct ActiveExerciseCard: View {
                             .font(.headline)
                             .strikethrough(allDone, color: .secondary)
                     }
-                    Text("\(item.sets.count) × \(item.repLow)–\(item.repHigh) \(info?.repUnit ?? "Wdh.") · \(item.rest) s Pause")
+                    Text("\(workingSets.count) × \(item.repLow)–\(item.repHigh) \(info?.repUnit ?? "Wdh.") · \(item.rest) s Pause")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Menu {
                     Button("Ausführung", systemImage: "info.circle") { showInfo = true }
+                    if info?.gear == .barbell {
+                        Button("Scheiben-Rechner", systemImage: "circle.grid.2x1.fill") { showPlates = true }
+                    }
                     Button("Satz hinzufügen", systemImage: "plus") { addSet() }
                     if item.sets.count > 1 {
                         Button("Letzten Satz entfernen", systemImage: "minus") { item.sets.removeLast() }
@@ -264,10 +280,16 @@ private struct ActiveExerciseCard: View {
                     .foregroundStyle(note.hasPrefix("↑") ? Color.green : Theme.accent)
             }
 
+            if item.sets.contains(where: \.isWarmup) {
+                Label("A = Aufwärmsatz mit leichtem Gewicht, zählt nicht in die Statistik", systemImage: "flame")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
             VStack(spacing: 8) {
                 ForEach($item.sets) { $set in
                     SetRow(set: $set,
-                           number: (item.sets.firstIndex(where: { $0.id == set.id }) ?? 0) + 1,
+                           number: (workingSets.firstIndex(where: { $0.id == set.id }) ?? 0) + 1,
                            timed: timed,
                            focus: focus,
                            onToggle: { onToggle(set.id) })
@@ -284,6 +306,9 @@ private struct ActiveExerciseCard: View {
             .buttonStyle(.glass)
         }
         .glassCard(padding: 16, radius: 26, tint: allDone ? Color.green.opacity(0.18) : nil)
+        .sheet(isPresented: $showPlates) {
+            PlateCalculatorView(weight: plateWeight)
+        }
         .sheet(isPresented: $showInfo) {
             if let info {
                 NavigationStack {
@@ -294,8 +319,15 @@ private struct ActiveExerciseCard: View {
         }
     }
 
+    /// Gewicht des nächsten offenen Arbeitssatzes für den Scheiben-Rechner
+    private var plateWeight: String {
+        let open = item.sets.first { !$0.done && !$0.isWarmup } ?? item.sets.last
+        guard let s = open else { return "" }
+        return s.weight.isEmpty ? s.hintWeight : s.weight
+    }
+
     private func addSet() {
-        let last = item.sets.last
+        let last = item.sets.last { !$0.isWarmup }
         var new = ActiveSet(weight: last?.weight ?? "", reps: "",
                             hintWeight: last?.hintWeight ?? "", hintReps: last?.hintReps ?? "\(item.repLow)")
         new.done = false
@@ -312,11 +344,12 @@ private struct SetRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("\(number)")
+            Text(set.isWarmup ? "A" : "\(number)")
                 .font(.subheadline.bold())
                 .frame(width: 30, height: 30)
-                .foregroundStyle(set.done ? Color.white : Color.primary)
-                .background(set.done ? AnyShapeStyle(Theme.accent.gradient) : AnyShapeStyle(Color.primary.opacity(0.08)), in: Circle())
+                .foregroundStyle(set.done ? Color.white : (set.isWarmup ? Color.secondary : Color.primary))
+                .background(set.done ? AnyShapeStyle((set.isWarmup ? Color.gray : Theme.accent).gradient) : AnyShapeStyle(Color.primary.opacity(0.08)), in: Circle())
+                .accessibilityLabel(set.isWarmup ? "Aufwärmsatz" : "Satz \(number)")
 
             if !timed {
                 field(text: $set.weight, hint: set.hintWeight, placeholder: "kg", unit: "kg",

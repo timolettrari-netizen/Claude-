@@ -3,6 +3,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(Store.self) private var store
     @Binding var tab: AppTab
+    @State private var showCoach = false
 
     var body: some View {
         NavigationStack {
@@ -28,6 +29,8 @@ struct TodayView: View {
 
                     TodayFoodCard { tab = .food }
 
+                    WeeklyReviewCard()
+
                     HStack(spacing: 12) {
                         StatTile(value: weekValue, label: "Diese Woche", icon: "checkmark.circle.fill")
                         StatTile(value: "\(store.weekStreak)", label: "Wochen in Folge", icon: "flame.fill", tint: Theme.accent2)
@@ -48,14 +51,19 @@ struct TodayView: View {
             .appBackground()
             .navigationTitle("Heute")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Coach", systemImage: "sparkles") { showCoach = true }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         SettingsView()
                     } label: {
                         Image(systemName: "gearshape")
                     }
+                    .accessibilityLabel("Einstellungen")
                 }
             }
+            .sheet(isPresented: $showCoach) { CoachView() }
         }
     }
 

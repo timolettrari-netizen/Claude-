@@ -14,13 +14,20 @@ final class Store {
     var mealPicks: [String: String] = [:]
     var eaten: Set<String> = []
     var foodLog: [FoodEntry] = []
+    var healthEnabled = false
+    var warmupsEnabled = true
+    var coachChat: [ChatMessage] = []
+    var reviews: [WeeklyReview] = []
 
     // Nur für die Oberfläche, wird nicht gespeichert
     var showWorkout = false
     var showGenerator = false
+    var stepsToday = 0
+    var coachKeySet = false
 
     init() {
         load()
+        coachKeySet = !(Keychain.get("anthropic_api_key") ?? "").isEmpty
     }
 
     // MARK: - Speichern
@@ -35,6 +42,10 @@ final class Store {
         var mealPicks: [String: String]?
         var eaten: Set<String>?
         var foodLog: [FoodEntry]?
+        var healthEnabled: Bool?
+        var warmupsEnabled: Bool?
+        var coachChat: [ChatMessage]?
+        var reviews: [WeeklyReview]?
     }
 
     private static var fileURL: URL {
@@ -43,7 +54,9 @@ final class Store {
 
     private var snapshot: Snapshot {
         Snapshot(plan: plan, logs: logs, active: active, bodyWeights: bodyWeights, restAlerts: restAlerts,
-                 profile: profile, mealPicks: mealPicks, eaten: eaten, foodLog: foodLog)
+                 profile: profile, mealPicks: mealPicks, eaten: eaten, foodLog: foodLog,
+                 healthEnabled: healthEnabled, warmupsEnabled: warmupsEnabled,
+                 coachChat: coachChat, reviews: reviews)
     }
 
     func save() {
@@ -54,12 +67,20 @@ final class Store {
         } catch {
             print("Speichern fehlgeschlagen: \(error)")
         }
+        WidgetBridge.publish(from: self)
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: Self.fileURL),
-              let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
-        apply(snap)
+        guard let data = try? Data(contentsOf: Self.fileURL) else { return }
+        do {
+            apply(try JSONDecoder().decode(Snapshot.self, from: data))
+        } catch {
+            // Datei nicht lesbar: Kopie aufheben, damit beim nächsten Speichern nichts verloren geht
+            let stamp = Int(Date.now.timeIntervalSince1970)
+            let copy = URL.applicationSupportDirectory.appending(path: "gymplan-unlesbar-\(stamp).json")
+            try? FileManager.default.copyItem(at: Self.fileURL, to: copy)
+            print("Laden fehlgeschlagen, Kopie unter \(copy.lastPathComponent): \(error)")
+        }
     }
 
     private func apply(_ snap: Snapshot) {
@@ -74,6 +95,10 @@ final class Store {
         let cutoff = Self.dayKey(Self.calendar.date(byAdding: .day, value: -60, to: .now) ?? .now)
         mealPicks = (snap.mealPicks ?? [:]).filter { $0.key >= cutoff }
         eaten = (snap.eaten ?? []).filter { $0 >= cutoff }
+        healthEnabled = snap.healthEnabled ?? false
+        warmupsEnabled = snap.warmupsEnabled ?? true
+        coachChat = snap.coachChat ?? []
+        reviews = snap.reviews ?? []
     }
 
     func exportBackup() -> URL? {
@@ -109,6 +134,9 @@ final class Store {
         mealPicks = [:]
         eaten = []
         foodLog = []
+        coachChat = []
+        reviews = []
+        WorkoutActivity.shared.end()
         RestNotifier.shared.cancel()
         save()
     }
@@ -299,19 +327,58 @@ final class Store {
             return
         }
         let deload = isDeloadWeek
-        let items = day.exercises.map { item -> ActiveExercise in
+        var warmedUp = 0
+        var items: [ActiveExercise] = []
+        for item in day.exercises {
             let sug = suggestion(exerciseID: item.exerciseID, low: item.repLow, high: item.repHigh)
             let count = deload ? max(2, item.sets - 1) : item.sets
             let hintW = sug.weight.map { Fmt.kg($0) } ?? ""
-            let sets = (0..<count).map { _ in ActiveSet(hintWeight: hintW, hintReps: "\(sug.reps)") }
+            var sets: [ActiveSet] = []
+            // Aufwärmsätze nur für die ersten beiden schweren Grundübungen
+            if warmedUp < 2 {
+                let warm = warmupSets(for: item.exerciseID, workWeight: sug.weight)
+                if !warm.isEmpty { warmedUp += 1 }
+                sets += warm
+            }
+            sets += (0..<count).map { _ in ActiveSet(hintWeight: hintW, hintReps: "\(sug.reps)") }
             let note = deload ? "Entlastungswoche: ein Satz weniger, Technik im Fokus" : sug.note
-            return ActiveExercise(exerciseID: item.exerciseID, repLow: item.repLow, repHigh: item.repHigh,
-                                  rest: item.rest, sets: sets, note: note)
+            items.append(ActiveExercise(exerciseID: item.exerciseID, repLow: item.repLow, repHigh: item.repHigh,
+                                        rest: item.rest, sets: sets, note: note))
         }
         active = ActiveWorkout(start: .now, dayName: day.name, planDayID: day.id, exercises: items)
         showWorkout = true
         save()
         if restAlerts { RestNotifier.shared.requestAuthorization() }
+        WorkoutActivity.shared.start(store: self)
+    }
+
+    /// Aufwärmsätze für schwere Grundübungen, z. B. 50 % × 8 und 75 % × 4 vom Arbeitsgewicht.
+    func warmupSets(for exerciseID: String, workWeight: Double?) -> [ActiveSet] {
+        guard warmupsEnabled, let e = ExerciseLibrary.exercise(exerciseID), e.compound, let work = workWeight else { return [] }
+        let steps: [(Double, Int)]
+        switch e.gear {
+        case .barbell:
+            guard work >= 40 else { return [] }
+            steps = work >= 80 ? [(0.4, 8), (0.6, 5), (0.8, 3)] : [(0.5, 8), (0.75, 4)]
+        case .machine, .dumbbell, .cable:
+            guard work >= 20 else { return [] }
+            steps = [(0.5, 10), (0.75, 5)]
+        case .bodyweight, .bar:
+            return []
+        }
+        let step = e.gear == .dumbbell ? 2.0 : 2.5
+        var out: [ActiveSet] = []
+        var last = -1.0
+        for (factor, reps) in steps {
+            var kg = (work * factor / step).rounded() * step
+            if e.gear == .barbell { kg = max(20, kg) }
+            guard kg < work, kg > last else { continue }
+            last = kg
+            var set = ActiveSet(hintWeight: Fmt.kg(kg), hintReps: "\(reps)")
+            set.warmup = true
+            out.append(set)
+        }
+        return out
     }
 
     func startEmptyWorkout() {
@@ -323,6 +390,7 @@ final class Store {
         showWorkout = true
         save()
         if restAlerts { RestNotifier.shared.requestAuthorization() }
+        WorkoutActivity.shared.start(store: self)
     }
 
     func addExerciseToActive(_ exerciseID: String) {
@@ -330,10 +398,12 @@ final class Store {
         let s = defaultScheme(for: e)
         let sug = suggestion(exerciseID: exerciseID, low: s.low, high: s.high)
         let hintW = sug.weight.map { Fmt.kg($0) } ?? ""
-        let sets = (0..<s.sets).map { _ in ActiveSet(hintWeight: hintW, hintReps: "\(sug.reps)") }
+        let warm = w.exercises.isEmpty ? warmupSets(for: exerciseID, workWeight: sug.weight) : []
+        let sets = warm + (0..<s.sets).map { _ in ActiveSet(hintWeight: hintW, hintReps: "\(sug.reps)") }
         w.exercises.append(ActiveExercise(exerciseID: exerciseID, repLow: s.low, repHigh: s.high,
                                           rest: s.rest, sets: sets, note: sug.note))
         active = w
+        WorkoutActivity.shared.update(store: self)
     }
 
     func removeFromActive(_ itemID: UUID) {
@@ -351,7 +421,7 @@ final class Store {
             if s.weight.trimmingCharacters(in: .whitespaces).isEmpty { s.weight = s.hintWeight }
             if s.reps.trimmingCharacters(in: .whitespaces).isEmpty { s.reps = s.hintReps }
             s.done = true
-            let rest = w.exercises[ei].rest
+            let rest = s.isWarmup ? 60 : w.exercises[ei].rest
             let now = Date.now
             w.restStart = now
             w.restEnd = now.addingTimeInterval(TimeInterval(rest))
@@ -361,6 +431,7 @@ final class Store {
         }
         w.exercises[ei].sets[si] = s
         active = w
+        WorkoutActivity.shared.update(store: self)
     }
 
     func adjustRest(by seconds: Int) {
@@ -372,6 +443,7 @@ final class Store {
         }
         w.restEnd = max(newEnd, start.addingTimeInterval(1))
         active = w
+        WorkoutActivity.shared.update(store: self)
         if restAlerts {
             RestNotifier.shared.schedule(seconds: Int(newEnd.timeIntervalSinceNow.rounded()), next: nil)
         }
@@ -381,6 +453,7 @@ final class Store {
         active?.restStart = nil
         active?.restEnd = nil
         RestNotifier.shared.cancel()
+        WorkoutActivity.shared.update(store: self)
     }
 
     /// Speichert das Training. Gibt nil zurück, wenn kein Satz eingetragen wurde.
@@ -389,6 +462,7 @@ final class Store {
         var entries: [ExerciseLog] = []
         for ex in w.exercises {
             let sets: [SetLog] = ex.sets.compactMap { s in
+                guard !s.isWarmup else { return nil }
                 let typedReps = s.reps.trimmingCharacters(in: .whitespaces)
                 guard s.done || !typedReps.isEmpty else { return nil }
                 let repsText = typedReps.isEmpty ? s.hintReps : typedReps
@@ -400,6 +474,7 @@ final class Store {
         }
 
         RestNotifier.shared.cancel()
+        WorkoutActivity.shared.end()
         active = nil
         guard !entries.isEmpty else {
             save()
@@ -417,11 +492,17 @@ final class Store {
                              dayName: w.dayName, exercises: entries, prs: prs)
         logs.insert(log, at: 0)
         save()
+        if healthEnabled {
+            let end = Date.now
+            let kcal = 5.0 * currentKg * end.timeIntervalSince(w.start) / 3600
+            Task { await HealthService.shared.saveWorkout(start: w.start, end: end, kcal: kcal) }
+        }
         return log
     }
 
     func discardWorkout() {
         RestNotifier.shared.cancel()
+        WorkoutActivity.shared.end()
         active = nil
         save()
     }
@@ -543,7 +624,9 @@ final class Store {
 
     func addBodyWeight(_ kg: Double, date: Date) {
         bodyWeights.removeAll { Self.calendar.isDate($0.date, inSameDayAs: date) }
-        bodyWeights.append(BodyEntry(date: date, kg: (kg * 10).rounded() / 10))
+        let rounded = (kg * 10).rounded() / 10
+        bodyWeights.append(BodyEntry(date: date, kg: rounded))
+        if healthEnabled { Task { await HealthService.shared.saveWeight(rounded, date: date) } }
         bodyWeights.sort { $0.date < $1.date }
         save()
     }

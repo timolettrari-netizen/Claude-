@@ -294,6 +294,22 @@ struct BodyEntry: Codable, Identifiable, Hashable {
     var id = UUID()
     var date: Date
     var kg: Double
+    /// nil = selbst eingetragen, "health" = aus Apple Health, "torwartfit" = übernommen
+    var source: String? = nil
+}
+
+struct ChatMessage: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var role: String      // "user" oder "assistant"
+    var text: String
+    var date = Date.now
+}
+
+struct WeeklyReview: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var weekStart: Date
+    var created: Date
+    var text: String
 }
 
 // MARK: - Laufendes Training
@@ -305,6 +321,10 @@ struct ActiveSet: Codable, Identifiable, Hashable {
     var done: Bool
     var hintWeight: String
     var hintReps: String
+    /// Aufwärmsatz: zählt nicht für Volumen, Bestleistung und Fortschritt
+    var warmup: Bool? = nil
+
+    var isWarmup: Bool { warmup ?? false }
 
     init(weight: String = "", reps: String = "", hintWeight: String, hintReps: String) {
         self.id = UUID()
@@ -336,8 +356,8 @@ struct ActiveWorkout: Codable, Hashable {
 
     static let placeholder = ActiveWorkout(start: .now, dayName: "", planDayID: nil, exercises: [])
 
-    var totalSets: Int { exercises.reduce(0) { $0 + $1.sets.count } }
-    var doneSets: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.done).count } }
+    var totalSets: Int { exercises.reduce(0) { $0 + $1.sets.filter { !$0.isWarmup }.count } }
+    var doneSets: Int { exercises.reduce(0) { $0 + $1.sets.filter { $0.done && !$0.isWarmup }.count } }
 }
 
 // MARK: - Formatierung

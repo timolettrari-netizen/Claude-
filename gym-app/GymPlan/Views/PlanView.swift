@@ -270,10 +270,15 @@ private struct PlanItemRow: View {
     var body: some View {
         let info = ExerciseLibrary.exercise(item.exerciseID)
         HStack(spacing: 12) {
-            Text("\(index + 1)")
-                .font(.subheadline.bold())
-                .frame(width: 30, height: 30)
-                .background((info?.muscle.color ?? .gray).opacity(0.25), in: Circle())
+            ExerciseThumb(exerciseID: item.exerciseID, size: 52)
+                .overlay(alignment: .topLeading) {
+                    Text("\(index + 1)")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.white)
+                        .frame(width: 20, height: 20)
+                        .background(Theme.accent, in: Circle())
+                        .offset(x: -5, y: -5)
+                }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(info?.name ?? item.exerciseID).font(.headline).lineLimit(2)
