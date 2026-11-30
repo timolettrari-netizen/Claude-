@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var showKey = false
     @State private var showCoach = false
     @State private var showPair = false
+    @State private var pickBackupFolder = false
+    @State private var backupInfo = AutoBackup.lastBackup
 
     var body: some View {
         @Bindable var store = store
@@ -117,6 +119,44 @@ struct SettingsView: View {
             .listRowBackground(Rectangle().fill(.thinMaterial))
 
             Section {
+                if let text = AppExpiry.text {
+                    LabeledContent("App-Installation", value: text)
+                }
+            } header: {
+                Text("App")
+            } footer: {
+                Text("Mit einem kostenlosen Apple-Konto läuft die App nach 7 Tagen ab. GymPlan erinnert dich am Vortag und am Ablauftag – einfach ./build-and-install.sh erneut starten, die Daten bleiben erhalten.")
+            }
+            .listRowBackground(Rectangle().fill(.thinMaterial))
+
+            Section {
+                if AutoBackup.isConfigured {
+                    LabeledContent("Ordner", value: AutoBackup.folderName ?? "–")
+                    LabeledContent("Letzte Sicherung", value: backupInfo.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "noch keine")
+                    Button("Jetzt sichern", systemImage: "arrow.clockwise.icloud") {
+                        if AutoBackup.runIfDue(store: store, force: true) {
+                            backupInfo = AutoBackup.lastBackup
+                            message = "Sicherung gespeichert."
+                        } else {
+                            message = "Sicherung fehlgeschlagen. Wähle den Ordner bitte neu."
+                        }
+                    }
+                    Button("Ordner ändern", systemImage: "folder") { pickBackupFolder = true }
+                    Button("Automatisches Backup aus", systemImage: "xmark.circle", role: .destructive) {
+                        AutoBackup.clearFolder()
+                        backupInfo = nil
+                    }
+                } else {
+                    Button("Backup-Ordner wählen", systemImage: "icloud.and.arrow.up") { pickBackupFolder = true }
+                }
+            } header: {
+                Text("Automatisches Backup")
+            } footer: {
+                Text("Wähle z. B. in iCloud Drive einen Ordner „GymPlan“. Die App legt dort täglich eine Sicherung ab (die letzten 14 bleiben) und kopiert neue Fortschrittsfotos in den Unterordner „Fotos“. Wiederherstellen: „Backup importieren“ und die neueste Datei wählen.")
+            }
+            .listRowBackground(Rectangle().fill(.thinMaterial))
+
+            Section {
                 if let exportURL {
                     ShareLink(item: exportURL) {
                         Label("Backup exportieren", systemImage: "square.and.arrow.up")
@@ -160,6 +200,19 @@ struct SettingsView: View {
         .sheet(isPresented: $showKey) { CoachKeySheet() }
         .sheet(isPresented: $showCoach) { CoachView() }
         .sheet(isPresented: $showPair) { HRPairView() }
+        .background {
+            Color.clear
+                .fileImporter(isPresented: $pickBackupFolder, allowedContentTypes: [.folder]) { result in
+                    if case .success(let url) = result, AutoBackup.setFolder(url) {
+                        if AutoBackup.runIfDue(store: store, force: true) {
+                            backupInfo = AutoBackup.lastBackup
+                            message = "Backup-Ordner eingerichtet, erste Sicherung gespeichert."
+                        } else {
+                            message = "Ordner gespeichert, aber die Sicherung hat nicht geklappt."
+                        }
+                    }
+                }
+        }
         .onChange(of: store.voiceCoach) { store.save() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {

@@ -15,6 +15,25 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
 
+                    if AppExpiry.isExpiringSoon, let text = AppExpiry.text {
+                        HStack(spacing: 12) {
+                            Image(systemName: "exclamationmark.arrow.circlepath")
+                                .font(.title2)
+                                .foregroundStyle(.orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("App neu installieren").font(.headline)
+                                Text("\(text) iPhone an den Mac anschließen und im Ordner gym-app ./build-and-install.sh starten – deine Daten bleiben erhalten.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .glassCard(tint: Color.orange.opacity(0.15))
+                    }
+
+                    if let readiness = store.readiness {
+                        ReadinessCard(readiness: readiness)
+                    }
+
                     if store.active != nil {
                         ResumeCard()
                     }
@@ -208,6 +227,17 @@ private struct NextWorkoutCard: View {
                     }
                     .buttonStyle(.glassProminent)
 
+                    if isToday, store.readiness?.suggestsLighter == true {
+                        Button {
+                            store.startWorkout(next.day, light: true)
+                        } label: {
+                            Label("Leichter", systemImage: "leaf.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.vertical, 4)
+                        }
+                        .buttonStyle(.glass)
+                    }
+
                     Menu {
                         ForEach(plan.days) { day in
                             Button(day.name) { store.startWorkout(day) }
@@ -386,5 +416,48 @@ struct WorkoutSummaryRow: View {
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }
         .glassCard(padding: 12, radius: 22, interactive: true)
+    }
+}
+
+// MARK: - Tagesform
+
+struct ReadinessCard: View {
+    let readiness: Readiness
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(Color.primary.opacity(0.1), lineWidth: 6)
+                    Circle()
+                        .trim(from: 0, to: Double(readiness.score) / 100)
+                        .stroke(readiness.color.gradient, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(readiness.score)").font(.headline.monospacedDigit())
+                }
+                .frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Tagesform · \(readiness.title)", systemImage: readiness.icon)
+                        .font(.headline)
+                        .foregroundStyle(readiness.color)
+                    Text(readiness.advice)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 8) {
+                ForEach(readiness.parts) { part in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(part.title).font(.caption2).foregroundStyle(.secondary)
+                        Text(part.value).font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 10))
+                }
+            }
+        }
+        .glassCard()
     }
 }

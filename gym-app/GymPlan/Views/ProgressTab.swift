@@ -28,6 +28,8 @@ struct ProgressTab: View {
 
                     BodyWeightCard(showSheet: $showWeightSheet)
 
+                    BodyMeasureCard()
+
                     if !store.cardioLogs.isEmpty {
                         CardioHistoryCard()
                     }

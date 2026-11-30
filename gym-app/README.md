@@ -86,6 +86,14 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 
 **Aus TorwartFit übernehmen** (Einstellungen → Daten): In TorwartFit unter Profil → Backup exportieren, Datei in „Dateien“ sichern, hier auswählen. Übernommen werden Gewichtsverlauf, Gym-Trainings mit Gewichten und Wiederholungen (damit die Progression nicht bei null startet) sowie Körperdaten und Gewichtsziel.
 
+**Tagesform** (Heute): Schlaf der letzten Nacht, Ruhepuls und HRV von der Garmin (über Apple Health) im Vergleich zu deinem 14-Tage-Schnitt ergeben eine Zahl von 0–100. Bei schlechter Erholung schlägt die App ein leichteres Training vor (Knopf „Leichter“: ein Satz weniger, ca. 10 % weniger Gewicht).
+
+**Körpermaße & Fortschrittsfotos** (Fortschritt): Bauch, Brust, Hüfte, Oberarm, Oberschenkel, Körperfett mit Verlauf und Veränderung; Fotos vorne/seitlich/hinten mit Vorher-/Nachher-Vergleich.
+
+**Automatisches Backup** (Einstellungen): Ordner in iCloud Drive wählen – täglich eine Sicherung (die letzten 14 bleiben) plus Fortschrittsfotos im Unterordner „Fotos“.
+
+**Ablauf-Erinnerung:** Mit kostenlosem Apple-Konto läuft die App nach 7 Tagen ab. GymPlan liest das Datum aus, zeigt es in den Einstellungen und erinnert am Vortag (19 Uhr) und am Ablauftag.
+
 **Einstellungen:** Backup exportieren und importieren (JSON), Pausen-Mitteilung, alle Daten löschen. Alles bleibt lokal auf dem iPhone.
 
 ## Voraussetzungen

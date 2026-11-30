@@ -24,6 +24,9 @@ final class Store {
     var voiceCoach = true
     var egymMachines: [String] = ExerciseLibrary.egymOrder
     var egymRounds = 1
+    var measurements: [MeasurementEntry] = []     // älteste zuerst
+    var progressPhotos: [ProgressPhoto] = []      // älteste zuerst
+    var recovery: RecoveryData? = nil
     var coachChat: [ChatMessage] = []
     var reviews: [WeeklyReview] = []
 
@@ -61,6 +64,9 @@ final class Store {
         var voiceCoach: Bool?
         var egymMachines: [String]?
         var egymRounds: Int?
+        var measurements: [MeasurementEntry]?
+        var progressPhotos: [ProgressPhoto]?
+        var recovery: RecoveryData?
         var coachChat: [ChatMessage]?
         var reviews: [WeeklyReview]?
     }
@@ -76,6 +82,7 @@ final class Store {
                  externalWorkouts: externalWorkouts, activeEnergy: activeEnergy, warmupsEnabled: warmupsEnabled,
                  cardioLogs: cardioLogs, heartRateMax: heartRateMax, voiceCoach: voiceCoach,
                  egymMachines: egymMachines, egymRounds: egymRounds,
+                 measurements: measurements, progressPhotos: progressPhotos, recovery: recovery,
                  coachChat: coachChat, reviews: reviews)
     }
 
@@ -124,6 +131,12 @@ final class Store {
         voiceCoach = snap.voiceCoach ?? true
         egymMachines = (snap.egymMachines ?? ExerciseLibrary.egymOrder).filter { ExerciseLibrary.exercise($0) != nil }
         egymRounds = snap.egymRounds ?? 1
+        measurements = (snap.measurements ?? []).sorted { $0.date < $1.date }
+        // Nur Fotos, deren Datei auf diesem iPhone liegt
+        progressPhotos = (snap.progressPhotos ?? [])
+            .filter { FileManager.default.fileExists(atPath: Self.photoURL($0.fileName).path) }
+            .sorted { $0.date < $1.date }
+        recovery = snap.recovery
         coachChat = snap.coachChat ?? []
         reviews = snap.reviews ?? []
     }
@@ -166,6 +179,10 @@ final class Store {
         externalWorkouts = []
         activeEnergy = [:]
         cardioLogs = []
+        measurements = []
+        for photo in progressPhotos { try? FileManager.default.removeItem(at: Self.photoURL(photo.fileName)) }
+        progressPhotos = []
+        recovery = nil
         WorkoutActivity.shared.end()
         RestNotifier.shared.cancel()
         save()
@@ -361,7 +378,7 @@ final class Store {
 
     // MARK: - Training
 
-    func startWorkout(_ day: PlanDay) {
+    func startWorkout(_ day: PlanDay, light: Bool = false) {
         guard active == nil else {
             showWorkout = true
             return
@@ -374,8 +391,10 @@ final class Store {
             if let phase = item.phase, let wave = waveSuggestion(exerciseID: item.exerciseID, low: item.low, high: item.high, phase: phase) {
                 sug = wave
             }
-            let count = deload ? max(2, item.sets - 1) : item.sets
-            let hintW = sug.weight.map { Fmt.kg($0) } ?? ""
+            let count = (deload || light) ? max(2, item.sets - 1) : item.sets
+            let step = ExerciseLibrary.exercise(item.exerciseID)?.increment ?? 2.5
+            let lightWeight = sug.weight.map { light ? max(step, ($0 * 0.9 / step).rounded() * step) : $0 }
+            let hintW = lightWeight.map { Fmt.kg($0) } ?? ""
             var sets: [ActiveSet] = []
             // Aufwärmsätze nur für die ersten beiden schweren Grundübungen
             if warmedUp < 2 {
@@ -393,6 +412,7 @@ final class Store {
                 sets.append(dropSet)
             }
             var note = deload ? "Entlastungswoche: ein Satz weniger, Technik im Fokus" : sug.note
+            if light && !deload { note = "Leichter wegen Tagesform: ein Satz weniger, ca. 10 % weniger Gewicht" }
             if item.rotated {
                 let text = "Neu in diesem Block statt \(ExerciseLibrary.name(item.baseExerciseID))"
                 note = note.map { text + " · " + $0 } ?? text

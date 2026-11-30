@@ -60,11 +60,18 @@ struct RootView: View {
         }
         .onAppear {
             if store.plan == nil { store.showGenerator = true }
+            RestNotifier.shared.requestAuthorization()
+            AppExpiry.scheduleReminders()
         }
         .onChange(of: scenePhase) {
-            if scenePhase == .background { store.save() }
+            if scenePhase == .background {
+                store.save()
+                AutoBackup.runIfDue(store: store)
+            }
             if scenePhase == .active {
                 Task { await store.syncHealth() }
+                AppExpiry.scheduleReminders()
+                AutoBackup.runIfDue(store: store)
             }
         }
     }

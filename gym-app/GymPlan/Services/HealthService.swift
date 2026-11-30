@@ -16,6 +16,7 @@ final class HealthService {
                                        HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate),
                                        HKQuantityType(.restingHeartRate), HKQuantityType(.distanceWalkingRunning),
                                        HKQuantityType(.distanceCycling), HKQuantityType(.distanceSwimming),
+                                       HKQuantityType(.heartRateVariabilitySDNN), HKCategoryType(.sleepAnalysis),
                                        HKObjectType.workoutType()]
         let share: Set<HKSampleType> = [HKQuantityType(.bodyMass), HKQuantityType(.activeEnergyBurned),
                                         HKObjectType.workoutType()]
@@ -270,6 +271,7 @@ extension Store {
             matchWatchWorkouts()
             save()
         }
+        await updateRecovery()
     }
 
     /// Ordnet Krafttrainings der Uhr den GymPlan-Trainings zu (Puls und Kalorien), wenn sie sich zeitlich überschneiden.

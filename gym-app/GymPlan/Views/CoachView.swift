@@ -58,6 +58,16 @@ extension Store {
                 lines.append("- \(log.date.formatted(.dateTime.weekday(.abbreviated).day().month())) \(log.dayName), \(Fmt.duration(log.duration)): " + ex.joined(separator: "; ") + pr)
             }
         }
+        if let r = readiness {
+            lines.append("Tagesform heute: \(r.score)/100 (\(r.title)) – " + r.parts.map { "\($0.title) \($0.value)" }.joined(separator: ", ") + ".")
+        }
+        if let last = measurements.last {
+            let values = BodyMeasure.allCases.compactMap { m in last.value(m).map { "\(m.title) \(Fmt.kg($0)) \(m.unit)" } }
+            var line = "Körpermaße vom \(last.date.formatted(date: .abbreviated, time: .omitted)): " + values.joined(separator: ", ")
+            let changes = BodyMeasure.allCases.compactMap { m in change(m).map { "\(m.title) \($0 >= 0 ? "+" : "")\(Fmt.kg($0)) \(m.unit)" } }
+            if !changes.isEmpty { line += " (seit Beginn: " + changes.joined(separator: ", ") + ")" }
+            lines.append(line + ".")
+        }
         if !cardioLogs.isEmpty {
             lines.append("Läufe und freie Trainings in GymPlan (Maximalpuls \(maxHeartRate)):")
             for c in cardioLogs.prefix(10) {
