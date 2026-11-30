@@ -20,6 +20,8 @@ struct PlanView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
+
+                        RunScheduleCard()
                     } else {
                         ContentUnavailableView {
                             Label("Kein Plan", systemImage: "calendar.badge.plus")

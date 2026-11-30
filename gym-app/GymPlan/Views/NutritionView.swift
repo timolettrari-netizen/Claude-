@@ -10,6 +10,7 @@ struct NutritionView: View {
     @State private var showShopping = false
     @State private var showGoal = false
     @State private var showAddFood = false
+    @State private var showPreferences = false
 
     var body: some View {
         let meals = store.meals(on: day)
@@ -25,6 +26,8 @@ struct NutritionView: View {
                     }
 
                     DaySummaryCard(day: day)
+
+                    WaterCard(day: day)
 
                     SectionTitle(text: "Mahlzeiten", trailing: type.title)
                     ForEach(meals) { meal in
@@ -57,6 +60,9 @@ struct NutritionView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Ziel", systemImage: "target") { showGoal = true }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Rezepte & Vorlieben", systemImage: "book") { showPreferences = true }
+                }
             }
             .sheet(item: $openMeal) { meal in
                 RecipeView(meal: meal)
@@ -66,6 +72,9 @@ struct NutritionView: View {
             }
             .sheet(isPresented: $showShopping) {
                 ShoppingListView(start: day)
+            }
+            .sheet(isPresented: $showPreferences) {
+                RecipePreferencesView()
             }
             .sheet(isPresented: $showGoal) {
                 GoalView()
@@ -431,6 +440,16 @@ struct RecipeView: View {
             .appBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        store.toggleFavorite(meal.recipe.id)
+                    } label: {
+                        Image(systemName: store.favoriteRecipes.contains(meal.recipe.id) ? "heart.fill" : "heart")
+                            .foregroundStyle(.pink)
+                    }
+                    .accessibilityLabel("Favorit")
+                    .sensoryFeedback(.selection, trigger: store.favoriteRecipes.contains(meal.recipe.id))
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
@@ -575,6 +594,10 @@ private struct AddFoodSheet: View {
 
     @State private var pick: PhotosPickerItem?
     @State private var image: UIImage?
+    @State private var showScanner = false
+    @State private var product: FoodProduct?
+    @State private var grams = "100"
+    @State private var lookingUp = false
     @State private var showCamera = false
     @State private var hint = ""
     @State private var busy = false
@@ -591,6 +614,7 @@ private struct AddFoodSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    barcodeCard
                     photoCard
                     valuesCard
                     if !comment.isEmpty {
@@ -627,7 +651,96 @@ private struct AddFoodSheet: View {
                 .ignoresSafeArea()
             }
             .sheet(isPresented: $showKey) { CoachKeySheet() }
+            .fullScreenCover(isPresented: $showScanner) {
+                ZStack(alignment: .topTrailing) {
+                    BarcodeScannerView { code in
+                        showScanner = false
+                        lookup(code)
+                    }
+                    .ignoresSafeArea()
+                    Button {
+                        showScanner = false
+                    } label: {
+                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .padding()
+                }
+            }
+            .onChange(of: grams) { applyProduct() }
         }
+    }
+
+    private var barcodeCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Verpackung scannen", systemImage: "barcode.viewfinder").font(.headline)
+            if BarcodeScannerView.isAvailable {
+                Button {
+                    showScanner = true
+                } label: {
+                    HStack(spacing: 8) {
+                        if lookingUp { ProgressView() } else { Image(systemName: "barcode") }
+                        Text(lookingUp ? "Suche Produkt …" : "Barcode scannen")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                .disabled(lookingUp)
+            } else {
+                Text("Der Scanner braucht die Kamera und ein neueres iPhone.").font(.caption).foregroundStyle(.secondary)
+            }
+            if let product {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(product.name).font(.subheadline.weight(.semibold))
+                    Text("Je 100 g: \(Int(product.kcal100.rounded())) kcal · \(Int(product.protein100.rounded())) g Eiweiß · \(Int(product.carbs100.rounded())) g KH · \(Int(product.fat100.rounded())) g Fett")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text("Menge")
+                        Spacer()
+                        TextField("100", text: $grams)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 80)
+                        Text("g").foregroundStyle(.secondary)
+                    }
+                    if let serving = product.servingGrams, serving > 0 {
+                        Button("1 Portion (\(Fmt.kg(serving)) g)") { grams = Fmt.kg(serving) }
+                            .font(.caption)
+                    }
+                }
+            }
+            Text("Nährwerte aus OpenFoodFacts (freie Datenbank).").font(.caption2).foregroundStyle(.tertiary)
+        }
+        .glassCard()
+    }
+
+    private func lookup(_ code: String) {
+        lookingUp = true
+        errorText = nil
+        Task {
+            do {
+                let p = try await FoodLookup.lookup(code)
+                product = p
+                if let serving = p.servingGrams, serving > 0 { grams = Fmt.kg(serving) } else { grams = "100" }
+                applyProduct()
+            } catch {
+                errorText = error.localizedDescription
+            }
+            lookingUp = false
+        }
+    }
+
+    private func applyProduct() {
+        guard let p = product, let g = Fmt.parse(grams), g > 0 else { return }
+        let f = g / 100
+        name = "\(p.name), \(Fmt.kg(g)) g"
+        kcal = "\(Int((p.kcal100 * f).rounded()))"
+        protein = "\(Int((p.protein100 * f).rounded()))"
+        carbs = "\(Int((p.carbs100 * f).rounded()))"
+        fat = "\(Int((p.fat100 * f).rounded()))"
+        comment = ""
     }
 
     private var photoCard: some View {

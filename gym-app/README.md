@@ -94,6 +94,22 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 
 **Ablauf-Erinnerung:** Mit kostenlosem Apple-Konto läuft die App nach 7 Tagen ab. GymPlan liest das Datum aus, zeigt es in den Einstellungen und erinnert am Vortag (19 Uhr) und am Ablauftag.
 
+**Sätze pro Muskel** (Fortschritt): Körper-Grafik vorne/hinten und Balken mit Zielbereich je Muskel (letzte 7 Tage). Grundübungen zählen für Nebenmuskeln halb.
+
+**Kraftziele & Kraftlevel** (Fortschritt): Ziel wie „Bankdrücken 100 kg“ mit Fortschritt und Prognose; Kraftlevel (Einsteiger bis Elite) für Bankdrücken, Kniebeuge, Kreuzheben, Schulterdrücken, Rudern, Beinpresse – im Verhältnis zum Körpergewicht.
+
+**Läufe im Wochenplan** (Plan): feste Läufe (z. B. Mi Zone 2, Sa Long Run) – mit Start-Karte auf „Heute“, blauem Punkt in der Woche, Erinnerung und Kalorien.
+
+**Trainings-Erinnerung** (Einstellungen): an Trainings- und Lauftagen zur Wunschzeit.
+
+**Essen:** Barcode scannen (OpenFoodFacts) mit Grammangabe; eigene Rezepte, Favoriten (♥ im Rezept – kommen öfter dran) und Ausschlüsse („kein Lachs“) unter 📖; Wasser-Tracker mit Tagesziel.
+
+**Siri & Kurzbefehle:** „Starte mein Training mit GymPlan“, „Wie viele Kalorien habe ich noch in GymPlan“, „Trag ein Glas Wasser in GymPlan ein“, „Wie ist meine Tagesform in GymPlan“.
+
+**Teilen:** Training oder Lauf als Bild (Zusammenfassung, Verlauf).
+
+**Abzeichen** (Fortschritt): Trainings, Wochen-Serien, Bestleistungen, Kilometer, Tonnen, abgenommene Kilos, E-Gym, Frühaufsteher.
+
 **Einstellungen:** Backup exportieren und importieren (JSON), Pausen-Mitteilung, alle Daten löschen. Alles bleibt lokal auf dem iPhone.
 
 ## Voraussetzungen

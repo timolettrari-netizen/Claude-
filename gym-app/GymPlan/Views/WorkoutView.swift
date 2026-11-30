@@ -452,6 +452,7 @@ private struct RestBar: View {
 // MARK: - Zusammenfassung
 
 private struct SummaryView: View {
+    @Environment(Store.self) private var store
     let log: WorkoutLog
     let onClose: () -> Void
     @State private var appeared = false
@@ -508,6 +509,25 @@ private struct SummaryView: View {
                     }
                 }
                 .glassCard()
+
+                if !store.lastNewBadges.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Neues Abzeichen", systemImage: "rosette").font(.headline).foregroundStyle(.purple)
+                        ForEach(Store.badges.filter { store.lastNewBadges.contains($0.id) }) { b in
+                            HStack(spacing: 10) {
+                                Image(systemName: b.icon).foregroundStyle(b.color).font(.title3)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(b.title).font(.subheadline.weight(.semibold))
+                                    Text(b.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .glassCard(tint: Color.purple.opacity(0.12))
+                }
+
+                ShareImageButton(card: .workout(log))
+                    .buttonStyle(.glass)
 
                 Button(action: onClose) {
                     Text("Fertig")

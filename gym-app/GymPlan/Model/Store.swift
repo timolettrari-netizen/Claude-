@@ -5,6 +5,9 @@ import Observation
 /// Alles wird als JSON lokal auf dem iPhone gespeichert.
 @Observable
 final class Store {
+    /// Eine gemeinsame Instanz für App und Kurzbefehle (Siri)
+    static let shared = Store()
+
     var plan: TrainingPlan? = nil
     var logs: [WorkoutLog] = []          // neueste zuerst
     var active: ActiveWorkout? = nil
@@ -27,6 +30,15 @@ final class Store {
     var measurements: [MeasurementEntry] = []     // älteste zuerst
     var progressPhotos: [ProgressPhoto] = []      // älteste zuerst
     var recovery: RecoveryData? = nil
+    var runSchedule: [PlannedRunEntry] = []
+    var reminderOn = false
+    var reminderMinutes = 17 * 60
+    var strengthGoals: [StrengthGoal] = []
+    var customRecipes: [Recipe] = []
+    var favoriteRecipes: Set<String> = []
+    var excludedFoods: [String] = []
+    var waterLog: [String: Int] = [:]
+    var unlockedBadges: [String: Date] = [:]
     var coachChat: [ChatMessage] = []
     var reviews: [WeeklyReview] = []
 
@@ -34,6 +46,8 @@ final class Store {
     var showWorkout = false
     var showGenerator = false
     var cardioLaunch: CardioSetup? = nil
+    /// Neue Abzeichen aus dem letzten Training (für die Zusammenfassung)
+    var lastNewBadges: [String] = []
     var stepsToday = 0
     var coachKeySet = false
 
@@ -67,6 +81,15 @@ final class Store {
         var measurements: [MeasurementEntry]?
         var progressPhotos: [ProgressPhoto]?
         var recovery: RecoveryData?
+        var runSchedule: [PlannedRunEntry]?
+        var reminderOn: Bool?
+        var reminderMinutes: Int?
+        var strengthGoals: [StrengthGoal]?
+        var customRecipes: [Recipe]?
+        var favoriteRecipes: Set<String>?
+        var excludedFoods: [String]?
+        var waterLog: [String: Int]?
+        var unlockedBadges: [String: Date]?
         var coachChat: [ChatMessage]?
         var reviews: [WeeklyReview]?
     }
@@ -83,6 +106,9 @@ final class Store {
                  cardioLogs: cardioLogs, heartRateMax: heartRateMax, voiceCoach: voiceCoach,
                  egymMachines: egymMachines, egymRounds: egymRounds,
                  measurements: measurements, progressPhotos: progressPhotos, recovery: recovery,
+                 runSchedule: runSchedule, reminderOn: reminderOn, reminderMinutes: reminderMinutes,
+                 strengthGoals: strengthGoals, customRecipes: customRecipes, favoriteRecipes: favoriteRecipes,
+                 excludedFoods: excludedFoods, waterLog: waterLog, unlockedBadges: unlockedBadges,
                  coachChat: coachChat, reviews: reviews)
     }
 
@@ -137,6 +163,15 @@ final class Store {
             .filter { FileManager.default.fileExists(atPath: Self.photoURL($0.fileName).path) }
             .sorted { $0.date < $1.date }
         recovery = snap.recovery
+        runSchedule = snap.runSchedule ?? []
+        reminderOn = snap.reminderOn ?? false
+        reminderMinutes = snap.reminderMinutes ?? 17 * 60
+        strengthGoals = snap.strengthGoals ?? []
+        customRecipes = snap.customRecipes ?? []
+        favoriteRecipes = snap.favoriteRecipes ?? []
+        excludedFoods = snap.excludedFoods ?? []
+        waterLog = snap.waterLog ?? [:]
+        unlockedBadges = snap.unlockedBadges ?? [:]
         coachChat = snap.coachChat ?? []
         reviews = snap.reviews ?? []
     }
@@ -183,6 +218,13 @@ final class Store {
         for photo in progressPhotos { try? FileManager.default.removeItem(at: Self.photoURL(photo.fileName)) }
         progressPhotos = []
         recovery = nil
+        runSchedule = []
+        strengthGoals = []
+        customRecipes = []
+        favoriteRecipes = []
+        excludedFoods = []
+        waterLog = [:]
+        unlockedBadges = [:]
         WorkoutActivity.shared.end()
         RestNotifier.shared.cancel()
         save()
@@ -217,6 +259,18 @@ final class Store {
     func createPlan(_ settings: PlanSettings) {
         plan = PlanGenerator.make(settings)
         save()
+        scheduleTrainingReminders()
+    }
+
+    /// Nächstes geplantes Training starten (z. B. per Siri)
+    func startNextWorkout() {
+        if active != nil {
+            showWorkout = true
+        } else if let next = nextSession() {
+            startWorkout(next.day)
+        } else {
+            startEmptyWorkout()
+        }
     }
 
     var currentWeek: Int {
@@ -603,6 +657,7 @@ final class Store {
                              dayName: w.dayName, exercises: entries, prs: prs)
         logs.insert(log, at: 0)
         save()
+        lastNewBadges = checkBadges().map(\.id)
         if healthEnabled && saveWorkoutsToHealth {
             let end = Date.now
             let kcal = 5.0 * currentKg * end.timeIntervalSince(w.start) / 3600

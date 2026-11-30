@@ -58,6 +58,17 @@ extension Store {
                 lines.append("- \(log.date.formatted(.dateTime.weekday(.abbreviated).day().month())) \(log.dayName), \(Fmt.duration(log.duration)): " + ex.joined(separator: "; ") + pr)
             }
         }
+        if !runSchedule.isEmpty {
+            lines.append("Geplante Läufe: " + runSchedule.map { "\(Fmt.weekdayName($0.weekday)) \($0.title)" }.joined(separator: ", ") + ".")
+        }
+        if !strengthGoals.isEmpty {
+            lines.append("Kraftziele (1RM): " + strengthGoals.map {
+                "\(ExerciseLibrary.name($0.exerciseID)) \(Fmt.kg($0.targetKg)) kg (aktuell geschätzt \(Fmt.kg(bestE1RM($0.exerciseID).rounded())) kg)"
+            }.joined(separator: ", ") + ".")
+        }
+        let weak = weeklyMuscleVolume().filter { $0.status == .none || $0.status == .low }.map(\.muscle.title)
+        if !weak.isEmpty && !logs.isEmpty { lines.append("Zu wenig Sätze in den letzten 7 Tagen: " + weak.joined(separator: ", ") + ".") }
+        lines.append("Wasser heute: \(water(on: .now)) von \(waterGoal(on: .now)) ml.")
         if let r = readiness {
             lines.append("Tagesform heute: \(r.score)/100 (\(r.title)) – " + r.parts.map { "\($0.title) \($0.value)" }.joined(separator: ", ") + ".")
         }

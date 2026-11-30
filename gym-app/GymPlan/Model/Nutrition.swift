@@ -373,6 +373,7 @@ extension Store {
         // Gespeichertes Training oder eine echte Einheit von der Uhr (Lauf, Rad …) zählt auch
         if trained(on: date) { return .training }
         if cardio(on: date).contains(where: { $0.kcal >= 150 }) { return .training }
+        if !plannedRuns(on: date).isEmpty { return .training }
         return watchWorkouts(on: date).contains { ($0.kcal ?? 0) >= 150 } ? .training : .rest
     }
 
@@ -402,6 +403,8 @@ extension Store {
         var burn = Double(ext.compactMap(\.kcal).reduce(0, +))
         // In GymPlan aufgezeichnete Läufe & Co., die die Uhr nicht parallel aufgezeichnet hat
         burn += Double(cardioWithoutWatch(on: date).reduce(0) { $0 + $1.kcal })
+        // Geplanter, noch nicht gelaufener Lauf: geschätzt
+        burn += Double(plannedRunKcal(on: date))
         let gymDay = (plan?.days.contains { $0.weekday == Self.weekdayIndex(date) } ?? false) || trained(on: date)
         if gymDay && !ext.contains(where: \.isStrength) {
             let minutes = Double(plan?.settings.minutes ?? 60)
@@ -436,7 +439,7 @@ extension Store {
             }
             var recipe = pool[idx]
             if let pick = mealPicks["\(key)|\(si)"],
-               let picked = recipeBook.recipes.first(where: { $0.id == pick }) {
+               let picked = allRecipes.first(where: { $0.id == pick }) {
                 recipe = picked
             }
             used.append(recipe.id)
@@ -449,7 +452,9 @@ extension Store {
     /// Passende Gerichte für eine Mahlzeit. Beim Abnehmen gibt es an Ruhetagen nur kohlenhydratarme Gerichte,
     /// nach dem Training bevorzugt etwas mit Kohlenhydraten.
     func recipePool(slot: MealSlot, type: DayType) -> [Recipe] {
-        let all = recipeBook.recipes.filter { $0.tags.contains(slot.tag) }
+        let matching = allRecipes.filter { $0.tags.contains(slot.tag) }
+        // Favoriten kommen doppelt in die Auswahl und damit öfter dran
+        let all = matching + matching.filter { favoriteRecipes.contains($0.id) }
         if type == .rest && goalDirection == .lose {
             let low = all.filter { !$0.isCarb }
             return low.isEmpty ? all : low
@@ -462,7 +467,8 @@ extension Store {
     }
 
     func swapOptions(for meal: PlannedMeal) -> [Recipe] {
-        recipeBook.recipes.filter { $0.tags.contains(meal.slot.tag) }
+        allRecipes.filter { $0.tags.contains(meal.slot.tag) }
+            .sorted { favoriteRecipes.contains($0.id) && !favoriteRecipes.contains($1.id) }
     }
 
     func pickRecipe(_ recipeID: String, for meal: PlannedMeal) {

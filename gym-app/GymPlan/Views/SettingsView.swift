@@ -60,6 +60,30 @@ struct SettingsView: View {
             .listRowBackground(Rectangle().fill(.thinMaterial))
 
             Section {
+                Toggle(isOn: $store.reminderOn) {
+                    Label("Erinnerung an Trainingstagen", systemImage: "bell.fill")
+                }
+                if store.reminderOn {
+                    DatePicker("Uhrzeit",
+                               selection: Binding(
+                                get: {
+                                    Store.calendar.date(bySettingHour: store.reminderMinutes / 60, minute: store.reminderMinutes % 60,
+                                                        second: 0, of: .now) ?? .now
+                                },
+                                set: { d in
+                                    let c = Store.calendar.dateComponents([.hour, .minute], from: d)
+                                    store.reminderMinutes = (c.hour ?? 17) * 60 + (c.minute ?? 0)
+                                }),
+                               displayedComponents: .hourAndMinute)
+                }
+            } header: {
+                Text("Trainings-Erinnerung")
+            } footer: {
+                Text("Kommt an jedem Tag mit Gym-Training oder geplantem Lauf, z. B. „Push · 6 Übungen · ca. 55 Min – Long Run 10 km“.")
+            }
+            .listRowBackground(Rectangle().fill(.thinMaterial))
+
+            Section {
                 Stepper(value: Binding(get: { store.maxHeartRate },
                                        set: { store.heartRateMax = $0; store.save() }),
                         in: 140...220) {
@@ -214,6 +238,15 @@ struct SettingsView: View {
                 }
         }
         .onChange(of: store.voiceCoach) { store.save() }
+        .onChange(of: store.reminderOn) {
+            store.save()
+            if store.reminderOn { RestNotifier.shared.requestAuthorization() }
+            store.scheduleTrainingReminders()
+        }
+        .onChange(of: store.reminderMinutes) {
+            store.save()
+            store.scheduleTrainingReminders()
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):

@@ -1130,6 +1130,9 @@ struct CardioDetailView: View {
                 ToolbarItem(placement: .destructiveAction) {
                     Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    ShareImageButton(card: .cardio(log), compact: true)
+                }
             }
             .confirmationDialog("Eintrag löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {

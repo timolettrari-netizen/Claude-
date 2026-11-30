@@ -46,6 +46,10 @@ struct TodayView: View {
                         WeekStrip()
                     }
 
+                    if let run = store.openRunToday {
+                        PlannedRunTodayCard(run: run)
+                    }
+
                     CardioStartCard()
 
                     TodayFoodCard { tab = .food }
@@ -268,6 +272,7 @@ private struct WeekStrip: View {
         let cal = Store.calendar
         let start = Store.startOfWeek()
         let planned = Set(store.plan?.days.compactMap(\.weekday) ?? [])
+        let runDays = Set(store.runSchedule.map(\.weekday))
         HStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { offset in
                 let date = cal.date(byAdding: .day, value: offset, to: start) ?? start
@@ -291,9 +296,14 @@ private struct WeekStrip: View {
                         }
                     }
                     .frame(width: 34, height: 34)
-                    Circle()
-                        .fill(isPlanned && !done ? Theme.accent : Color.clear)
-                        .frame(width: 5, height: 5)
+                    HStack(spacing: 3) {
+                        Circle()
+                            .fill(isPlanned && !done ? Theme.accent : Color.clear)
+                            .frame(width: 5, height: 5)
+                        if runDays.contains(offset + 1) {
+                            Circle().fill(Color.blue).frame(width: 5, height: 5)
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity)
             }

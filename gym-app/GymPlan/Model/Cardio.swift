@@ -312,6 +312,7 @@ extension Store {
         cardioLogs.insert(log, at: 0)
         cardioLogs.sort { $0.date > $1.date }
         save()
+        checkBadges()
         if healthEnabled && saveWorkoutsToHealth {
             Task { await HealthService.shared.saveCardio(log) }
         }

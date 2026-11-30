@@ -3,7 +3,7 @@ import UserNotifications
 
 @main
 struct GymPlanApp: App {
-    @State private var store = Store()
+    @State private var store = Store.shared
 
     init() {
         RestNotifier.shared.activate()
@@ -62,6 +62,7 @@ struct RootView: View {
             if store.plan == nil { store.showGenerator = true }
             RestNotifier.shared.requestAuthorization()
             AppExpiry.scheduleReminders()
+            store.scheduleTrainingReminders()
         }
         .onChange(of: scenePhase) {
             if scenePhase == .background {

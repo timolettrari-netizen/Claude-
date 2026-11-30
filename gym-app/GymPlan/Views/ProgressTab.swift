@@ -24,7 +24,12 @@ struct ProgressTab: View {
                         .glassCard(radius: 30)
                     } else {
                         WeeklyVolumeCard(stats: store.weeklyStats())
+                        MuscleVolumeCard()
                     }
+
+                    StrengthCard()
+
+                    BadgesCard()
 
                     BodyWeightCard(showSheet: $showWeightSheet)
 
@@ -541,6 +546,9 @@ struct WorkoutDetailView: View {
                 }
                 .navigationTitle(log.dayName)
                 .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ShareImageButton(card: .workout(log), compact: true)
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
