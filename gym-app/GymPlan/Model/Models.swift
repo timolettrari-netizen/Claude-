@@ -124,6 +124,76 @@ enum Limitation: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Aufbau der Trainingswoche
+enum SplitChoice: String, Codable, CaseIterable, Identifiable {
+    case auto, fullBody, upperLower, pushPullLegs, pplArms, bodyPart
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return "Automatisch"
+        case .fullBody: return "Ganzkörper"
+        case .upperLower: return "Oberkörper / Unterkörper"
+        case .pushPullLegs: return "Push / Pull / Beine"
+        case .pplArms: return "Push / Pull / Beine / Arme"
+        case .bodyPart: return "Klassischer Split"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .auto: return "Passend zu Tagen und Erfahrung"
+        case .fullBody: return "Jedes Mal alles – ideal für 2–3 Tage"
+        case .upperLower: return "Abwechselnd oben und unten – ideal für 4 Tage"
+        case .pushPullLegs: return "Drücken, Ziehen, Beine – ideal für 3 oder 6 Tage"
+        case .pplArms: return "Mit eigenem Arm- und Schultertag – ideal für 4–5 Tage"
+        case .bodyPart: return "Brust, Rücken, Beine, Schultern, Arme – ideal für 5 Tage"
+        }
+    }
+
+    var idealDays: ClosedRange<Int> {
+        switch self {
+        case .auto: return 2...6
+        case .fullBody: return 2...3
+        case .upperLower: return 4...4
+        case .pushPullLegs: return 3...6
+        case .pplArms: return 4...5
+        case .bodyPart: return 5...5
+        }
+    }
+}
+
+/// Wie oft die Zusatzübungen wechseln
+enum Variety: String, Codable, CaseIterable, Identifiable {
+    case low, medium, high
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .low: return "Wenig"
+        case .medium: return "Mittel"
+        case .high: return "Viel"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .low: return "Immer dieselben Übungen – gut, um Fortschritt genau zu verfolgen."
+        case .medium: return "Zusatzübungen wechseln alle 4 Wochen (nach der Entlastungswoche). Hauptübungen bleiben."
+        case .high: return "Zusatzübungen wechseln alle 2 Wochen. Hauptübungen bleiben."
+        }
+    }
+
+    /// Nummer des Übungsblocks in einer Planwoche (0 = Startübungen)
+    func block(week: Int) -> Int {
+        switch self {
+        case .low: return 0
+        case .medium: return max(0, week - 1) / 4
+        case .high: return max(0, week - 1) / 2
+        }
+    }
+}
+
 // MARK: - Übungen
 
 enum Muscle: String, Codable, CaseIterable, Identifiable {
@@ -235,6 +305,18 @@ struct PlanSettings: Codable, Hashable {
     var focus: TrainingFocus
     var limitations: Set<Limitation>
     var weeks: Int               // 0 = offen
+    // Abwechslung und Methoden (alle optional, damit ältere Pläne weiter laden)
+    var split: SplitChoice?
+    var variety: Variety?
+    var undulating: Bool?
+    var supersets: Bool?
+    var dropSets: Bool?
+
+    var splitChoice: SplitChoice { split ?? .auto }
+    var varietyLevel: Variety { variety ?? .medium }
+    var usesUndulating: Bool { undulating ?? false }
+    var usesSupersets: Bool { supersets ?? false }
+    var usesDropSets: Bool { dropSets ?? false }
 }
 
 struct PlanExercise: Codable, Identifiable, Hashable {
@@ -244,6 +326,8 @@ struct PlanExercise: Codable, Identifiable, Hashable {
     var repLow: Int
     var repHigh: Int
     var rest: Int
+    /// Von Hand gewählt: wird beim Übungswechsel nicht ausgetauscht
+    var pinned: Bool? = nil
 }
 
 struct PlanDay: Codable, Identifiable, Hashable {
@@ -345,8 +429,11 @@ struct ActiveSet: Codable, Identifiable, Hashable {
     var hintReps: String
     /// Aufwärmsatz: zählt nicht für Volumen, Bestleistung und Fortschritt
     var warmup: Bool? = nil
+    /// Drop-Satz direkt nach dem letzten Satz mit weniger Gewicht
+    var drop: Bool? = nil
 
     var isWarmup: Bool { warmup ?? false }
+    var isDrop: Bool { drop ?? false }
 
     init(weight: String = "", reps: String = "", hintWeight: String, hintReps: String) {
         self.id = UUID()
@@ -366,6 +453,10 @@ struct ActiveExercise: Codable, Identifiable, Hashable {
     var rest: Int
     var sets: [ActiveSet]
     var note: String?
+    /// z. B. „A1“ – Supersatz mit der folgenden Übung
+    var superset: String? = nil
+    /// z. B. „Schwere Woche“
+    var phase: String? = nil
 }
 
 struct ActiveWorkout: Codable, Hashable {

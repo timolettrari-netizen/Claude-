@@ -164,6 +164,8 @@ private struct NextWorkoutCard: View {
                           icon: isToday ? "bolt.fill" : "calendar")
                     if store.isDeloadWeek {
                         Badge(text: "Entlastungswoche", icon: "leaf.fill", tint: .green)
+                    } else if let wave = store.wavePhase(week: store.currentWeek) {
+                        Badge(text: wave.title, icon: "waveform.path", tint: .blue)
                     }
                     Spacer()
                     Text(weekText(plan)).font(.caption).foregroundStyle(.secondary)
@@ -176,12 +178,15 @@ private struct NextWorkoutCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(next.day.exercises.prefix(5)) { item in
+                    ForEach(store.sessionItems(for: next.day).prefix(5)) { item in
                         HStack(spacing: 10) {
-                            if let e = ExerciseLibrary.exercise(item.exerciseID) { MuscleDot(muscle: e.muscle) }
+                            ExerciseThumb(exerciseID: item.exerciseID, size: 30)
                             Text(ExerciseLibrary.name(item.exerciseID)).font(.subheadline).lineLimit(1)
+                            if item.rotated {
+                                Image(systemName: "shuffle").font(.caption2).foregroundStyle(Theme.accent)
+                            }
                             Spacer()
-                            Text("\(item.sets) × \(item.repLow)–\(item.repHigh)")
+                            Text("\(item.sets) × \(item.low)–\(item.high)")
                                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                     }

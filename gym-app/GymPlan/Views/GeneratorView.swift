@@ -13,6 +13,11 @@ struct GeneratorView: View {
     @State private var focus: TrainingFocus = .balanced
     @State private var limitations: Set<Limitation> = []
     @State private var weeks = 8
+    @State private var split: SplitChoice = .auto
+    @State private var variety: Variety = .medium
+    @State private var undulating = false
+    @State private var supersets = false
+    @State private var dropSets = false
     @State private var didPrefill = false
 
     private static let minuteOptions = [30, 45, 60, 75, 90]
@@ -49,6 +54,32 @@ struct GeneratorView: View {
                         }
                     }
 
+                    card("Aufbau der Woche", footer: splitFooter) {
+                        VStack(spacing: 8) {
+                            ForEach(SplitChoice.allCases) { choice in
+                                Button {
+                                    split = choice
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(choice.title).font(.subheadline.weight(.semibold))
+                                            Text(choice.subtitle).font(.caption).opacity(0.75)
+                                        }
+                                        Spacer()
+                                        Image(systemName: split == choice ? "checkmark.circle.fill" : "circle")
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .foregroundStyle(split == choice ? Color.white : Color.primary)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .glassEffect(Glass.make(tint: split == choice ? Theme.accent : nil, interactive: true),
+                                             in: .rect(cornerRadius: 16))
+                            }
+                        }
+                    }
+
                     card("Zeit pro Training") {
                         Picker("Minuten", selection: $minutes) {
                             ForEach(Self.minuteOptions, id: \.self) { Text("\($0) Min").tag($0) }
@@ -81,6 +112,23 @@ struct GeneratorView: View {
                                 }
                             }
                         }
+                    }
+
+                    card("Abwechslung", footer: variety.subtitle) {
+                        Picker("Abwechslung", selection: $variety) {
+                            ForEach(Variety.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
+                    card("Methoden", footer: MethodTexts.footer) {
+                        VStack(spacing: 4) {
+                            Toggle("Wiederholungen in Wellen", isOn: $undulating)
+                            Toggle("Supersätze", isOn: $supersets)
+                            Toggle("Drop-Sätze", isOn: $dropSets)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .tint(Theme.accent)
                     }
 
                     card("Plandauer", footer: "Jede 4. Woche ist eine leichtere Entlastungswoche.") {
@@ -210,14 +258,23 @@ struct GeneratorView: View {
         let n = weekdays.count
         if n < 2 { return "Wähle mindestens 2 Tage." }
         if n > 6 { return "Maximal 6 Tage – mindestens ein Ruhetag pro Woche ist wichtig." }
-        return "\(n) Tage · \(PlanGenerator.splitName(days: n, level: level))"
+        return "\(n) Tage · \(PlanGenerator.splitName(for: currentSettings))"
     }
 
     private var isValid: Bool { (2...6).contains(weekdays.count) }
 
+    private var splitFooter: String {
+        guard split != .auto else { return "Die App wählt den Aufbau passend zu Trainingstagen und Erfahrung." }
+        if split.idealDays.contains(weekdays.count) { return "Passt gut zu \(weekdays.count) Trainingstagen." }
+        let range = split.idealDays
+        let ideal = range.lowerBound == range.upperBound ? "\(range.lowerBound)" : "\(range.lowerBound)–\(range.upperBound)"
+        return "Am besten mit \(ideal) Tagen. Bei \(weekdays.count) Tagen werden Tage wiederholt oder fallen weg."
+    }
+
     private var currentSettings: PlanSettings {
         PlanSettings(goal: goal, level: level, weekdays: weekdays.sorted(), minutes: minutes,
-                     equipment: equipment, focus: focus, limitations: limitations, weeks: weeks)
+                     equipment: equipment, focus: focus, limitations: limitations, weeks: weeks,
+                     split: split, variety: variety, undulating: undulating, supersets: supersets, dropSets: dropSets)
     }
 
     private func prefill() {
@@ -232,6 +289,11 @@ struct GeneratorView: View {
         focus = s.focus
         limitations = s.limitations
         weeks = s.weeks
+        split = s.splitChoice
+        variety = s.varietyLevel
+        undulating = s.usesUndulating
+        supersets = s.usesSupersets
+        dropSets = s.usesDropSets
     }
 
     private func create() {

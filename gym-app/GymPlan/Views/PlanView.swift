@@ -54,6 +54,7 @@ struct PlanView: View {
 private struct PlanHeader: View {
     @Environment(Store.self) private var store
     let plan: TrainingPlan
+    @State private var showMethods = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -83,14 +84,34 @@ private struct PlanHeader: View {
             }
 
             FlowRow(items: tags)
+
+            if let next = store.nextRotationText {
+                Label(next, systemImage: "shuffle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                showMethods = true
+            } label: {
+                Label("Abwechslung & Methoden", systemImage: "slider.horizontal.3")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
         }
         .glassCard(padding: 18, radius: 30)
+        .sheet(isPresented: $showMethods) { PlanMethodsSheet() }
     }
 
     private var tags: [String] {
         var t = [plan.settings.level.title, "\(plan.settings.minutes) Min", plan.settings.equipment.title]
         if plan.settings.focus != .balanced { t.append(plan.settings.focus.title) }
         t += plan.settings.limitations.map { "Schont \($0.title)" }
+        t.append("Abwechslung: \(plan.settings.varietyLevel.title)")
+        if plan.settings.usesUndulating { t.append("Wdh.-Welle") }
+        if plan.settings.usesSupersets { t.append("Supersätze") }
+        if plan.settings.usesDropSets { t.append("Drop-Sätze") }
         return t
     }
 }
@@ -195,6 +216,14 @@ struct PlanDayView: View {
     @State private var swapItem: PlanExercise?
     @State private var showAdd = false
 
+    private func weekNote(_ day: PlanDay) -> String? {
+        var parts: [String] = ["Woche \(store.currentWeek)"]
+        if let wave = store.wavePhase(week: store.currentWeek) { parts.append(wave.title) }
+        if let next = store.nextRotationText { parts.append(next) }
+        if store.plan?.settings.usesSupersets == true { parts.append("Supersätze an") }
+        return parts.count > 1 ? parts.joined(separator: " · ") : nil
+    }
+
     var body: some View {
         Group {
             if let day = store.planDay(dayID) {
@@ -208,8 +237,18 @@ struct PlanDayView: View {
                         }
                         .padding(.horizontal, 4)
 
+                        let session = Dictionary(store.sessionItems(for: day).map { ($0.id, $0) },
+                                                 uniquingKeysWith: { first, _ in first })
+                        if let note = weekNote(day) {
+                            Label(note, systemImage: "shuffle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 4)
+                        }
+
                         ForEach(Array(day.exercises.enumerated()), id: \.element.id) { index, item in
-                            PlanItemRow(index: index, item: item, isFirst: index == 0,
+                            PlanItemRow(index: index, item: item, session: session[item.id], isFirst: index == 0,
                                         isLast: index == day.exercises.count - 1, dayID: dayID,
                                         onSwap: { swapItem = item })
                         }
@@ -262,15 +301,20 @@ private struct PlanItemRow: View {
     @Environment(Store.self) private var store
     let index: Int
     let item: PlanExercise
+    let session: SessionItem?
     let isFirst: Bool
     let isLast: Bool
     let dayID: UUID
     let onSwap: () -> Void
 
     var body: some View {
-        let info = ExerciseLibrary.exercise(item.exerciseID)
+        let current = session?.exerciseID ?? item.exerciseID
+        let info = ExerciseLibrary.exercise(current)
+        let low = session?.low ?? item.repLow
+        let high = session?.high ?? item.repHigh
+        let rest = session?.rest ?? item.rest
         HStack(spacing: 12) {
-            ExerciseThumb(exerciseID: item.exerciseID, size: 52)
+            ExerciseThumb(exerciseID: current, size: 52)
                 .overlay(alignment: .topLeading) {
                     Text("\(index + 1)")
                         .font(.caption2.bold())
@@ -281,9 +325,27 @@ private struct PlanItemRow: View {
                 }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(info?.name ?? item.exerciseID).font(.headline).lineLimit(2)
-                Text("\(item.sets) Sätze × \(item.repLow)–\(item.repHigh) \(info?.repUnit ?? "Wdh.") · \(item.rest) s Pause")
+                Text(info?.name ?? current).font(.headline).lineLimit(2)
+                Text("\(item.sets) Sätze × \(low)–\(high) \(info?.repUnit ?? "Wdh.") · \(rest) s Pause\(session?.drop == true ? " · + Drop-Satz" : "")")
                     .font(.caption).foregroundStyle(.secondary)
+                if let session, session.rotated {
+                    Label("Wechsel: diesen Block statt \(ExerciseLibrary.name(session.baseExerciseID))", systemImage: "shuffle")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.accent)
+                } else if item.pinned == true {
+                    Label("Fest gewählt – wechselt nicht", systemImage: "pin.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else if session?.isMain == true {
+                    Label("Hauptübung – bleibt für deinen Fortschritt", systemImage: "star.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                if let label = session?.superset {
+                    Label("Supersatz \(label)", systemImage: "arrow.left.arrow.right")
+                        .font(.caption2)
+                        .foregroundStyle(.purple)
+                }
                 if let info {
                     Text("\(info.muscle.title) · \(info.gear.title)")
                         .font(.caption2).foregroundStyle(.tertiary)
@@ -292,6 +354,11 @@ private struct PlanItemRow: View {
             Spacer()
             Menu {
                 Button("Übung tauschen", systemImage: "arrow.triangle.2.circlepath", action: onSwap)
+                if item.pinned == true {
+                    Button("Wieder automatisch wechseln", systemImage: "shuffle") {
+                        store.unpinExercise(dayID: dayID, itemID: item.id)
+                    }
+                }
                 Button("Satz hinzufügen", systemImage: "plus") { store.changeSets(dayID: dayID, itemID: item.id, by: 1) }
                 Button("Satz entfernen", systemImage: "minus") { store.changeSets(dayID: dayID, itemID: item.id, by: -1) }
                 if !isFirst {
@@ -350,4 +417,79 @@ private struct SwapSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+}
+
+// MARK: - Abwechslung & Methoden
+
+struct PlanMethodsSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var variety: Variety = .medium
+    @State private var undulating = false
+    @State private var supersets = false
+    @State private var dropSets = false
+    @State private var loaded = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Abwechslung", selection: $variety) {
+                        ForEach(Variety.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Übungswechsel")
+                } footer: {
+                    Text(variety.subtitle + " Von Hand getauschte Übungen bleiben fest.")
+                }
+                .listRowBackground(Rectangle().fill(.thinMaterial))
+
+                Section {
+                    Toggle("Wiederholungen in Wellen", isOn: $undulating)
+                    Toggle("Supersätze", isOn: $supersets)
+                    Toggle("Drop-Sätze", isOn: $dropSets)
+                } header: {
+                    Text("Methoden")
+                } footer: {
+                    Text(MethodTexts.footer)
+                }
+                .listRowBackground(Rectangle().fill(.thinMaterial))
+            }
+            .scrollContentBackground(.hidden)
+            .appBackground()
+            .navigationTitle("Abwechslung")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") {
+                        store.updatePlanMethods(variety: variety, undulating: undulating,
+                                                supersets: supersets, dropSets: dropSets)
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                guard !loaded, let s = store.plan?.settings else { return }
+                loaded = true
+                variety = s.varietyLevel
+                undulating = s.usesUndulating
+                supersets = s.usesSupersets
+                dropSets = s.usesDropSets
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+enum MethodTexts {
+    static let footer = """
+    Wellen: Grundübungen wechseln im 4-Wochen-Block zwischen schwer (weniger Wiederholungen, mehr Gewicht), \
+    mittel und Volumen (mehr Wiederholungen); Woche 4 bleibt die Entlastung. \
+    Supersätze: Gegenspieler wie Bizeps und Trizeps direkt nacheinander, das spart Zeit. \
+    Drop-Sätze: Nach dem letzten Satz einer Isolationsübung sofort mit ca. 25 % weniger Gewicht weiter.
+    """
 }

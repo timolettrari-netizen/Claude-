@@ -17,10 +17,15 @@ extension Store {
             if !plan.settings.limitations.isEmpty {
                 head += ", Beschwerden: " + plan.settings.limitations.map(\.title).sorted().joined(separator: ", ")
             }
-            lines.append(head + ".")
+            var methods = ["Abwechslung \(plan.settings.varietyLevel.title)"]
+            if let wave = wavePhase(week: currentWeek) { methods.append("Wiederholungs-Welle, diese Woche: \(wave.title)") }
+            if plan.settings.usesSupersets { methods.append("Supersätze") }
+            if plan.settings.usesDropSets { methods.append("Drop-Sätze") }
+            lines.append(head + ". Methoden: " + methods.joined(separator: ", ") + ".")
+            lines.append("Übungen dieser Woche (Zusatzübungen wechseln je nach Abwechslung):")
             for d in plan.days {
                 let day = d.weekday.map { Fmt.weekdayName($0) } ?? "–"
-                let list = d.exercises.map { "\(ExerciseLibrary.name($0.exerciseID)) \($0.sets)×\($0.repLow)–\($0.repHigh)" }
+                let list = sessionItems(for: d).map { "\(ExerciseLibrary.name($0.exerciseID)) \($0.sets)×\($0.low)–\($0.high)" + ($0.superset.map { " (Supersatz \($0))" } ?? "") }
                 lines.append("- \(day), \(d.name): " + list.joined(separator: ", "))
             }
         } else {

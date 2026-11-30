@@ -230,6 +230,16 @@ final class Store {
         updateDay(dayID) { day in
             if let i = day.exercises.firstIndex(where: { $0.id == itemID }) {
                 day.exercises[i].exerciseID = exerciseID
+                day.exercises[i].pinned = true
+            }
+        }
+    }
+
+    /// Hebt das Festhalten auf: die Übung wechselt wieder mit den Blöcken
+    func unpinExercise(dayID: UUID, itemID: UUID) {
+        updateDay(dayID) { day in
+            if let i = day.exercises.firstIndex(where: { $0.id == itemID }) {
+                day.exercises[i].pinned = nil
             }
         }
     }
@@ -261,7 +271,7 @@ final class Store {
         guard let e = ExerciseLibrary.exercise(exerciseID) else { return }
         let s = defaultScheme(for: e)
         updateDay(dayID) { day in
-            day.exercises.append(PlanExercise(exerciseID: exerciseID, sets: s.sets, repLow: s.low, repHigh: s.high, rest: s.rest))
+            day.exercises.append(PlanExercise(exerciseID: exerciseID, sets: s.sets, repLow: s.low, repHigh: s.high, rest: s.rest, pinned: true))
         }
     }
 
@@ -340,8 +350,11 @@ final class Store {
         let deload = isDeloadWeek
         var warmedUp = 0
         var items: [ActiveExercise] = []
-        for item in day.exercises {
-            let sug = suggestion(exerciseID: item.exerciseID, low: item.repLow, high: item.repHigh)
+        for item in sessionItems(for: day) {
+            var sug = suggestion(exerciseID: item.exerciseID, low: item.low, high: item.high)
+            if let phase = item.phase, let wave = waveSuggestion(exerciseID: item.exerciseID, low: item.low, high: item.high, phase: phase) {
+                sug = wave
+            }
             let count = deload ? max(2, item.sets - 1) : item.sets
             let hintW = sug.weight.map { Fmt.kg($0) } ?? ""
             var sets: [ActiveSet] = []
@@ -352,9 +365,24 @@ final class Store {
                 sets += warm
             }
             sets += (0..<count).map { _ in ActiveSet(hintWeight: hintW, hintReps: "\(sug.reps)") }
-            let note = deload ? "Entlastungswoche: ein Satz weniger, Technik im Fokus" : sug.note
-            items.append(ActiveExercise(exerciseID: item.exerciseID, repLow: item.repLow, repHigh: item.repHigh,
-                                        rest: item.rest, sets: sets, note: note))
+            // Drop-Satz: direkt nach dem letzten Satz mit ca. 75 % des Gewichts
+            if item.drop && !deload {
+                let step = ExerciseLibrary.exercise(item.exerciseID)?.increment ?? 2.5
+                let dropWeight = sug.weight.map { Fmt.kg(max(step, ($0 * 0.75 / step).rounded() * step)) } ?? ""
+                var dropSet = ActiveSet(hintWeight: dropWeight, hintReps: "\(item.high)")
+                dropSet.drop = true
+                sets.append(dropSet)
+            }
+            var note = deload ? "Entlastungswoche: ein Satz weniger, Technik im Fokus" : sug.note
+            if item.rotated {
+                let text = "Neu in diesem Block statt \(ExerciseLibrary.name(item.baseExerciseID))"
+                note = note.map { text + " · " + $0 } ?? text
+            }
+            var active = ActiveExercise(exerciseID: item.exerciseID, repLow: item.low, repHigh: item.high,
+                                        rest: item.rest, sets: sets, note: note)
+            active.superset = item.superset
+            active.phase = deload ? nil : item.phase
+            items.append(active)
         }
         active = ActiveWorkout(start: .now, dayName: day.name, planDayID: day.id, exercises: items)
         showWorkout = true
@@ -432,7 +460,11 @@ final class Store {
             if s.weight.trimmingCharacters(in: .whitespaces).isEmpty { s.weight = s.hintWeight }
             if s.reps.trimmingCharacters(in: .whitespaces).isEmpty { s.reps = s.hintReps }
             s.done = true
-            let rest = s.isWarmup ? 60 : w.exercises[ei].rest
+            var rest = s.isWarmup ? 60 : w.exercises[ei].rest
+            // Vor einem Drop-Satz nur kurz Luft holen
+            if si + 1 < w.exercises[ei].sets.count && w.exercises[ei].sets[si + 1].isDrop { rest = 10 }
+            // Im Supersatz geht es erst nach dem letzten Satz der ersten Übung zur zweiten – kurze Pause
+            if let label = w.exercises[ei].superset, label.hasSuffix("a") { rest = min(rest, 15) }
             let now = Date.now
             w.restStart = now
             w.restEnd = now.addingTimeInterval(TimeInterval(rest))

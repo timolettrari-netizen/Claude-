@@ -20,6 +20,14 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - **Plandauer:** 4, 8 oder 12 Wochen oder offen. Jede 4. Woche ist eine Entlastungswoche.
 - Vorschau des Plans, bevor du ihn erstellst.
 
+**Aufbau selbst wählen** (im Generator): Automatisch, Ganzkörper, Oberkörper/Unterkörper, Push/Pull/Beine, Push/Pull/Beine/Arme oder klassischer Split (Brust, Rücken, Beine, Schultern, Arme).
+
+**Abwechslung & Methoden** (Generator oder Plan → „Abwechslung & Methoden“, jederzeit änderbar):
+- **Übungswechsel:** Wenig (immer gleich), Mittel (Zusatzübungen wechseln alle 4 Wochen) oder Viel (alle 2 Wochen). Die ersten beiden Grundübungen eines Tages bleiben für die Progression gleich. Von Hand getauschte Übungen bleiben fest.
+- **Wiederholungen in Wellen:** Grundübungen im 4-Wochen-Block schwer → mittel → Volumen → Entlastung. Das Gewicht wird aus deiner bisher besten Leistung berechnet.
+- **Supersätze:** Gegenspieler (Bizeps/Trizeps, Brust/hintere Schulter, Beinstrecker/-beuger …) direkt nacheinander, nur 15 s Pause dazwischen.
+- **Drop-Sätze:** Nach dem letzten Satz einer Isolationsübung sofort mit ca. 25 % weniger Gewicht weiter (D).
+
 **Plan anpassen:** Übung tauschen (passende Alternativen), Sätze ändern, Reihenfolge ändern, Übungen hinzufügen oder entfernen.
 
 **Training**
@@ -51,7 +59,7 @@ Native iPhone-App fürs Gym: erstellt dir automatisch einen Trainingsplan und sp
 - **Automatik:** Jeden Montag wird dein tatsächliches Tempo der letzten 4 Wochen mit dem Plan verglichen und die Hälfte der Abweichung ausgeglichen (±300 kcal).
 - Gewichtsverlauf mit Soll-Linie, Fortschrittsbalken, Tempo pro Woche und Prognose, wann du das Ziel erreichst.
 
-**Übungen:** 85 Übungen nach Muskelgruppe, jede mit echten Fotos (Start ⇄ Ende), Suche, Ausführungstipps und deinem Fortschritt.
+**Übungen:** 130 Übungen nach Muskelgruppe, jede mit echten Fotos (Start ⇄ Ende), Suche, Ausführungstipps und deinem Fortschritt.
 
 **Im Training außerdem**
 - **Aufwärmsätze** (A) für die ersten beiden schweren Grundübungen, z. B. 50 % × 8 und 75 % × 4. Sie zählen nicht in die Statistik und lassen sich in den Einstellungen abschalten.
@@ -100,7 +108,7 @@ GymPlan/
   Services/ Apple Health, Claude-Client, Schlüsselbund, Live-Aktivität, TorwartFit-Import
   Views/   Heute, Plan, Generator, Training, Essen, Gewichtsziel, Fortschritt, Übungen, Coach, Einstellungen
   Resources/recipes.json   46 Rezepte mit Zutaten, Nährwerten und Zubereitung
-  Assets.xcassets/  App-Icon, Akzentfarbe, Food/ (46 Fotos), Exercises/ (170 Übungsfotos)
+  Assets.xcassets/  App-Icon, Akzentfarbe, Food/ (46 Fotos), Exercises/ (260 Übungsfotos)
 GymPlanWidget/  Live-Aktivität (Sperrbildschirm, Dynamic Island)
 Shared/         Daten der Live-Aktivität (App und Widget nutzen sie gemeinsam)
 ```

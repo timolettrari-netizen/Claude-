@@ -4,7 +4,7 @@ import Foundation
 enum PlanGenerator {
 
     enum DayKind {
-        case full, upper, lower, push, pull, legs
+        case full, upper, lower, push, pull, legs, chest, back, shoulders, arms, armsShoulders
 
         var title: String {
             switch self {
@@ -14,6 +14,11 @@ enum PlanGenerator {
             case .push: return "Drücken"
             case .pull: return "Ziehen"
             case .legs: return "Beine"
+            case .chest: return "Brust"
+            case .back: return "Rücken"
+            case .shoulders: return "Schultern"
+            case .arms: return "Arme"
+            case .armsShoulders: return "Arme & Schultern"
             }
         }
 
@@ -24,6 +29,11 @@ enum PlanGenerator {
             case .lower, .legs: return [.squat, .hinge, .lunge, .quadIso, .hamIso, .glute, .calves, .core]
             case .push: return [.horizontalPush, .verticalPush, .chestIso, .shoulderIso, .triceps]
             case .pull: return [.horizontalPull, .verticalPull, .rearDelt, .biceps]
+            case .chest: return [.horizontalPush, .chestIso, .triceps]
+            case .back: return [.horizontalPull, .verticalPull, .rearDelt, .biceps, .hinge]
+            case .shoulders: return [.verticalPush, .shoulderIso, .rearDelt]
+            case .arms: return [.biceps, .triceps]
+            case .armsShoulders: return [.verticalPush, .shoulderIso, .rearDelt, .biceps, .triceps]
             }
         }
     }
@@ -56,6 +66,59 @@ enum PlanGenerator {
     private static let lowerB: [MovementPattern] = [.hinge, .squat, .glute, .hamIso, .lunge, .quadIso, .core, .calves]
     private static let pushSlots: [MovementPattern] = [.horizontalPush, .verticalPush, .horizontalPush, .chestIso, .shoulderIso, .triceps, .triceps]
     private static let pullSlots: [MovementPattern] = [.verticalPull, .horizontalPull, .horizontalPull, .rearDelt, .biceps, .biceps, .core]
+    private static let chestSlots: [MovementPattern] = [.horizontalPush, .horizontalPush, .chestIso, .horizontalPush, .chestIso, .triceps, .core]
+    private static let backSlots: [MovementPattern] = [.verticalPull, .horizontalPull, .hinge, .horizontalPull, .verticalPull, .rearDelt, .biceps]
+    private static let shoulderSlots: [MovementPattern] = [.verticalPush, .shoulderIso, .rearDelt, .verticalPush, .shoulderIso, .rearDelt, .core]
+    private static let armSlots: [MovementPattern] = [.biceps, .triceps, .biceps, .triceps, .biceps, .triceps, .core]
+    private static let armShoulderSlots: [MovementPattern] = [.verticalPush, .shoulderIso, .biceps, .triceps, .rearDelt, .biceps, .triceps]
+
+    /// Name des Wochenaufbaus für einen Plan
+    static func splitName(for settings: PlanSettings) -> String {
+        settings.splitChoice == .auto
+            ? splitName(days: settings.weekdays.count, level: settings.level)
+            : settings.splitChoice.title
+    }
+
+    /// Trainingstage: automatisch nach Tagen und Erfahrung oder nach dem gewählten Split
+    static func templates(for settings: PlanSettings) -> [DayTemplate] {
+        let n = min(max(settings.weekdays.count, 1), 6)
+        let cycle: [DayTemplate]
+        switch settings.splitChoice {
+        case .auto:
+            return templates(days: n, level: settings.level)
+        case .fullBody:
+            cycle = [DayTemplate(name: "Ganzkörper A", kind: .full, slots: fullA, variant: 0),
+                     DayTemplate(name: "Ganzkörper B", kind: .full, slots: fullB, variant: 0),
+                     DayTemplate(name: "Ganzkörper C", kind: .full, slots: fullC, variant: 1)]
+        case .upperLower:
+            cycle = [DayTemplate(name: "Oberkörper A", kind: .upper, slots: upperA, variant: 0),
+                     DayTemplate(name: "Unterkörper A", kind: .lower, slots: lowerA, variant: 0),
+                     DayTemplate(name: "Oberkörper B", kind: .upper, slots: upperB, variant: 1),
+                     DayTemplate(name: "Unterkörper B", kind: .lower, slots: lowerB, variant: 1)]
+        case .pushPullLegs:
+            cycle = [DayTemplate(name: "Push", kind: .push, slots: pushSlots, variant: 0),
+                     DayTemplate(name: "Pull", kind: .pull, slots: pullSlots, variant: 0),
+                     DayTemplate(name: "Beine", kind: .legs, slots: lowerA, variant: 0)]
+        case .pplArms:
+            cycle = [DayTemplate(name: "Push", kind: .push, slots: pushSlots, variant: 0),
+                     DayTemplate(name: "Pull", kind: .pull, slots: pullSlots, variant: 0),
+                     DayTemplate(name: "Beine", kind: .legs, slots: lowerA, variant: 0),
+                     DayTemplate(name: "Arme & Schultern", kind: .armsShoulders, slots: armShoulderSlots, variant: 0)]
+        case .bodyPart:
+            cycle = [DayTemplate(name: "Brust", kind: .chest, slots: chestSlots, variant: 0),
+                     DayTemplate(name: "Rücken", kind: .back, slots: backSlots, variant: 0),
+                     DayTemplate(name: "Beine", kind: .legs, slots: lowerA, variant: 0),
+                     DayTemplate(name: "Schultern", kind: .shoulders, slots: shoulderSlots, variant: 0),
+                     DayTemplate(name: "Arme", kind: .arms, slots: armSlots, variant: 0)]
+        }
+        // Mehr Tage als der Split hat: von vorn, aber mit anderen Übungen
+        return (0..<n).map { i in
+            let base = cycle[i % cycle.count]
+            let round = i / cycle.count
+            return DayTemplate(name: round == 0 ? base.name : "\(base.name) \(round + 1)",
+                               kind: base.kind, slots: base.slots, variant: base.variant + round)
+        }
+    }
 
     static func splitName(days: Int, level: ExperienceLevel) -> String {
         switch days {
@@ -107,7 +170,7 @@ enum PlanGenerator {
 
     static func make(_ settings: PlanSettings) -> TrainingPlan {
         let weekdays = settings.weekdays.sorted()
-        let temps = templates(days: min(weekdays.count, 6), level: settings.level)
+        let temps = templates(for: settings)
         var days: [PlanDay] = []
 
         for (index, template) in temps.enumerated() {
@@ -145,7 +208,7 @@ enum PlanGenerator {
                                 exercises: items))
         }
 
-        let split = splitName(days: weekdays.count, level: settings.level)
+        let split = splitName(for: settings)
         return TrainingPlan(created: Calendar.current.startOfDay(for: .now),
                             title: settings.goal.title,
                             split: split,

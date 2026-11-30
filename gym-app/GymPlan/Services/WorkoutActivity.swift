@@ -44,11 +44,13 @@ final class WorkoutActivity {
         var setText = "Training beenden"
         var target = ""
         outer: for ex in w.exercises {
-            let working = ex.sets.filter { !$0.isWarmup }
+            let working = ex.sets.filter { !$0.isWarmup && !$0.isDrop }
             for s in ex.sets where !s.done {
                 exercise = ExerciseLibrary.name(ex.exerciseID)
                 if s.isWarmup {
                     setText = "Aufwärmen"
+                } else if s.isDrop {
+                    setText = "Drop-Satz"
                 } else {
                     let index = (working.firstIndex(where: { $0.id == s.id }) ?? 0) + 1
                     setText = "Satz \(index) von \(working.count)"

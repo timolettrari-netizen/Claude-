@@ -226,7 +226,7 @@ private struct ActiveExerciseCard: View {
         let info = ExerciseLibrary.exercise(item.exerciseID)
         let timed = info?.timed ?? false
         let allDone = !item.sets.isEmpty && item.sets.allSatisfy(\.done)
-        let workingSets = item.sets.filter { !$0.isWarmup }
+        let workingSets = item.sets.filter { !$0.isWarmup && !$0.isDrop }
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
@@ -269,6 +269,18 @@ private struct ActiveExerciseCard: View {
                 }
             }
 
+            if item.superset != nil || item.phase != nil {
+                HStack(spacing: 6) {
+                    if let label = item.superset {
+                        Badge(text: label.hasSuffix("a") ? "Supersatz \(label) – danach direkt weiter" : "Supersatz \(label)",
+                              icon: "arrow.left.arrow.right", tint: .purple)
+                    }
+                    if let phase = item.phase {
+                        Badge(text: phase, icon: "waveform.path", tint: .blue)
+                    }
+                }
+            }
+
             if let lastText {
                 Label(lastText, systemImage: "clock.arrow.circlepath")
                     .font(.caption)
@@ -282,6 +294,11 @@ private struct ActiveExerciseCard: View {
 
             if item.sets.contains(where: \.isWarmup) {
                 Label("A = Aufwärmsatz mit leichtem Gewicht, zählt nicht in die Statistik", systemImage: "flame")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if item.sets.contains(where: \.isDrop) {
+                Label("D = Drop-Satz: direkt nach dem letzten Satz mit weniger Gewicht so viele Wiederholungen wie möglich", systemImage: "arrow.down.right")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -344,12 +361,12 @@ private struct SetRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(set.isWarmup ? "A" : "\(number)")
+            Text(set.isWarmup ? "A" : (set.isDrop ? "D" : "\(number)"))
                 .font(.subheadline.bold())
                 .frame(width: 30, height: 30)
                 .foregroundStyle(set.done ? Color.white : (set.isWarmup ? Color.secondary : Color.primary))
                 .background(set.done ? AnyShapeStyle((set.isWarmup ? Color.gray : Theme.accent).gradient) : AnyShapeStyle(Color.primary.opacity(0.08)), in: Circle())
-                .accessibilityLabel(set.isWarmup ? "Aufwärmsatz" : "Satz \(number)")
+                .accessibilityLabel(set.isWarmup ? "Aufwärmsatz" : (set.isDrop ? "Drop-Satz" : "Satz \(number)"))
 
             if !timed {
                 field(text: $set.weight, hint: set.hintWeight, placeholder: "kg", unit: "kg",
