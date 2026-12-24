@@ -138,7 +138,7 @@ function actors(dt){const P=G.P;
         if(!(a.act&&a.fly===a.act))physics(a,dt);if(a!==P)a.speed=hyp(a.vx,a.vz)/7}}
     // Abstand halten
     if(!a.dead&&!a.npc&&a!==P)for(const b of G.actors)if(b!==a&&!b.dead&&Math.abs(b.x-a.x)<2){const dx=a.x-b.x,dz=a.z-b.z,l=hyp(dx,dz),m=(a.r+b.r)*.95;if(l<m&&l>.001)move(a,dx/l*(m-l)*.5,dz/l*(m-l)*.5)}
-    const g=a.ch.g;g.position.set(a.x,a.y,a.z);g.rotation.y=a.yaw;if(g.visible)a.ch.pose(a.ice>0?0:dt,{speed:a.speed,air:a.air&&(a.vy>1||a.y-ground(a.x,a.z)>.5),vy:a.vy,act:a.act,dead:a.dead,fight:!a.npc&&(a===P||a.crew?G.fight>0:!!a.t2),turn:a.trn,ice:a.ice>0,burn:a.burn>0})}
+    const g=a.ch.g;g.position.set(a.x,a.y,a.z);g.rotation.y=a.yaw;if(g.visible&&a!==P){const c=G.cam,v=c.matrixWorld.elements,dx=a.x-c.position.x,dz=a.z-c.position.z,q=hyp(dx,dz);if(q>9&&-(dx*v[8]+dz*v[10])<q*.2)g.visible=false;a.ch.ol.visible=q<19;a.ch.mesh.castShadow=q<26}if(g.visible)a.ch.pose(a.ice>0?0:dt,{speed:a.speed,air:a.air&&(a.vy>1||a.y-ground(a.x,a.z)>.5),vy:a.vy,act:a.act,dead:a.dead,fight:!a.npc&&(a===P||a.crew?G.fight>0:!!a.t2),turn:a.trn,ice:a.ice>0,burn:a.burn>0})}
   G.actors=G.actors.filter(a=>!a.gone)}
 
 // ——— Meer ———
@@ -187,7 +187,7 @@ function goAshore(){const q=landSpot();if(!q)return;const P=G.P;[P.x,P.z]=q;P.la
 function goAboard(){G.mode='sea';G.dist=27;G.pitch=.3;G.yaw=G.ship.yaw;G.enc=Math.max(G.enc||0,9);G.ship.inv=3;if(S.step===3)S.step=4;for(const a of G.actors)if(a.crew)remove(a);UI.mode();deck();if(!S.sailed){S.sailed=1;UI.toast('Lenke dorthin, wo der Stick hinzeigt. Folge der goldenen Markierung.')}save()}
 function deck(){// Mannschaft sichtbar an Deck
   for(const c of G.deck||[])c.dispose();G.deck=[];const at=[[1.2,1.36,-3.4],[-1.4,1.36,.4],[1.6,1.36,3],[-1.1,1.36,5],[-1.5,3.36,-7],[1.4,3.36,-7]];
-  const put=(o,p,y,st)=>{const c=new Char(o);c.g.position.set(...p);c.g.rotation.y=y;c.st=st;G.ship.m.g.add(c.g);c.g.visible=G.mode==='sea';G.deck.push(c)};put(HERO,[0,3.36,-5.7],0,{steer:.01});S.crew.forEach((id,i)=>put(CREW[id],at[i],rnd(-1,1),{}))}
+  const put=(o,p,y,st)=>{const c=new Char(o);c.g.position.set(...p);c.g.rotation.y=y;c.st=st;G.ship.m.g.add(c.g);c.g.visible=G.mode==='sea';c.ol.visible=false;G.deck.push(c)};put(HERO,[0,3.36,-5.7],0,{steer:.01});S.crew.forEach((id,i)=>put(CREW[id],at[i],rnd(-1,1),{}))}
 function crewSpawn(){for(const a of G.actors)if(a.crew)remove(a);S.act.forEach((id,i)=>{const P=G.P,a=mk(CREW[id],P.x-sin(P.yaw)*1.5+i,P.z-cos(P.yaw)*1.5,{crew:1,id,hp:maxHp()*.8});a.cd=1})}
 function spawnIsle(I){if(!I||G.spawned[I.id])return;G.spawned[I.id]=1;const lv=I.lv,A=(k,f,a,r,e)=>foe(k,f.x+sin(a)*f.r*r,f.z+cos(a)*f.r*r,lv,{home:I.id,...e});
   if(I.f){const f=I.f,g=f.gate,done=S.boss.includes(BOSS.findIndex(b=>b.isl===I.id));const n=done?3:4+Math.min(4,lv/3|0);for(let i=0;i<n;i++)A('marine',f,g+(i-n/2)*.5,.5);A('rifle',f,g+1.6,.45);A('rifle',f,g-1.6,.45);if(lv>3)A('brute',f,g+.1,.25);if(lv>8)A('rifle',f,g+2.2,.5),A('brute',f,g+1.2,.3);A('marine',f,g+.15,1.08);A('marine',f,g-.15,1.08);
